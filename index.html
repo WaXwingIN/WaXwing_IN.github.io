@@ -704,7 +704,7 @@ function integratedMacdPanel(tab,state){
     // One archive and one date selector: recalculated and prior scans coexist.
     // Prefer the original scan when the same wave has multiple saved copies.
     const sourceArchive=[...(history.replay_events||[]),...(history.recent_replay_events||[]),...(history.events||[])];
-    const archive=modelFunnelEvents(name,sourceArchive);
+    const archive=modelHistoryDisplayRows(modelFunnelEvents(name,sourceArchive),state,latest);
     const cutoff=dailyExtra.historyWindow?.from||'';
     const events=archive.filter(e=>e.model===name&&shortCycleDate(e.triggered_at)>=cutoff&&(!latest||shortCycleDate(e.triggered_at)<=latest)),recordedGroups=reminderDateGroups(events);
     const groups=recordedGroups;
@@ -3121,6 +3121,20 @@ function shortCycleMatchedFractal(item,period=''){
 function reminderStockCount(rows){
     return new Set(rows.map(row=>row?.['代码']??row?.code).filter(code=>code!=null&&String(code)!=='').map(code=>String(code).padStart(6,'0'))).size;
 }
+function modelHistoryDisplayWindow(state={},through=''){
+    const normalize=value=>{const digits=String(value||'').replace(/\D/g,'').slice(0,8);return digits.length===8?`${digits.slice(0,4)}-${digits.slice(4,6)}-${digits.slice(6,8)}`:''};
+    const end=normalize(through||dailyExtra.historyWindow?.through);
+    const sessions=state.historySessions===30?30:15;
+    const dates=[...new Set((dailyExtra.tradingDates||[]).map(normalize).filter(day=>day&&day<=end))].sort();
+    // A sparse signal archive cannot stand in for the exchange calendar.
+    if(!end||dates.at(-1)!==end||dates.length<sessions)return null;
+    return {from:dates[dates.length-sessions],through:end,sessions};
+}
+function modelHistoryDisplayRows(rows,state,through,dateOf=row=>row.triggered_at){
+    const window=modelHistoryDisplayWindow(state,through);
+    if(!window)return rows;
+    return rows.filter(row=>{const digits=String(dateOf(row)||'').replace(/\D/g,'').slice(0,8);return digits>=window.from.replace(/-/g,'')&&digits<=window.through.replace(/-/g,'')});
+}
 function modelSectorAccept(state,row){
     const selected=state.modelSector||'all';
     if(selected==='all')return true;
@@ -3483,11 +3497,11 @@ function weeklyReminderHistory(modelName,state){
         const key=event.event_id||`${event.code}|${event.triggered_at}`;
         byKey.set(key,event);
     }
-    const events=[...byKey.values()];
     const model=(modelName==='周线类二买'?dailyExtra.weeklyFirst:dailyExtra.weeklyConsolidationFirst)||{};
     const close=dailyExtra.navigationSignals?.dailyCloseReminders||dailyExtra.dailyCloseReminders;
     const modelDate=data.daily_date||model.daily_date||close?.daily_date||dailyExtra.weeklyShortCycle?.daily_date||'';
     const dataDate=modelDate?shortCycleDate(modelDate):'';
+    const events=modelHistoryDisplayRows([...byKey.values()],state,dataDate);
     const dates=[...new Set([dataDate,...events.map(event=>shortCycleDate(event.triggered_at))].filter(Boolean))].sort().reverse();
     const latestArchive=events.map(event=>shortCycleDate(event.triggered_at)).sort().reverse()[0]||'';
     const selected=!state.weeklySignalDate||state.weeklySignalDate==='latest'?(dataDate||dates[0]||''):state.weeklySignalDate==='all'?'all':shortCycleDate(state.weeklySignalDate);
@@ -3625,12 +3639,13 @@ function monthlyConsolidationFirstPanel(state){
     state.displayedAlertCount=0;
     const model=dailyExtra.monthlyConsolidationFirst;
     if(!model||model.version!=='monthly-consolidation-divergence-v1')return '<p class="daily-error">月线盘整背驰数据尚未生成，请等待收盘扫描完成。</p>';
-    const reminders=monthlyConfirmedReminderRows(model),latest=String(model.daily_date||reminders[0]?._monthlyReminderDate||'').slice(0,10);
+    const allReminders=monthlyConfirmedReminderRows(model),latest=String(model.daily_date||allReminders[0]?._monthlyReminderDate||'').slice(0,10);
+    const reminders=modelHistoryDisplayRows(allReminders,state,latest,row=>row._monthlyReminderDate);
     const requested=state.monthlySignalDate||'latest',selected=requested==='latest'?latest:requested;
     const days=[...new Set([latest,...reminders.map(row=>row._monthlyReminderDate)].filter(Boolean))].sort().reverse();
     const options=`<option value="all"${selected==='all'?' selected':''}>全部历史 · ${reminderStockCount(reminders)}只</option>`+days.map(day=>`<option value="${safe(day===latest?'latest':day)}" data-reminder-date="${safe(day)}"${selected===day?' selected':''}>${safe(formatDate(day))} · ${reminderStockCount(reminders.filter(row=>row._monthlyReminderDate===day))}只</option>`).join('');
     const rows=reminders.filter(row=>selected==='all'||row._monthlyReminderDate===selected);
-    recordDisplayedReminders(state,rows);
+    recordDisplayedReminders(state,rows.filter(row=>modelSectorAccept(state,row)));
     const detail=rows.find(row=>String(row.code)===String(state.monthlyDetailCode||'')&&(!state.monthlyDetailKey||row._monthlyReminderKey===state.monthlyDetailKey));
     const body=rows.map((row,index)=>{
         const buy=historicalBuyConditions.render('月线盘整背驰一买',row.confirmed_event||{},row,
@@ -3638,7 +3653,7 @@ function monthlyConsolidationFirstPanel(state){
         return `<tr><td>${safe(row.rank??index+1)}</td><td><b>${safe(row.name)}</b><br>${safe(row.code)}</td><td class="short-cycle-condition">${buy}</td><td class="sell-condition-cell">${monthlySellConditionCell(row)}</td><td class="focus-reason"><b>价格创新低，DIF、DEA均不创新低</b><small>完整前低 ${safe(row.previous_price_low)} → 新低 ${safe(row.c?.price_low)}<br>DIF ${safe(row.a?.dif_min)} → ${safe(row.c?.dif_min)}<br>DEA ${safe(row.a?.dea_min)} → ${safe(row.c?.dea_min)}<br>月线新低日 ${safe(formatDate(row.daily_price_low_date||row.c?.low_date))}</small></td><td><span class="two-center-status">日线底分型已确认</span></td><td><button type="button" class="m30-detail-open" data-monthly-open="${safe(row.code)}" data-monthly-record="${safe(row._monthlyReminderKey)}">▶ 查看月线与背离依据</button></td>${monthlyTrackingCells(row)}</tr>`;
     }).join('');
     const modal=detail?`<div class="second-detail-modal m30-detail-modal" data-monthly-modal role="presentation"><section class="second-detail-dialog m30-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="monthlyConsolidationTitle"><header class="second-detail-head"><div><h3 id="monthlyConsolidationTitle">${safe(detail.name)} ${safe(detail.code)} · 月线盘整背驰一买</h3><p>日线底分型已确认 · 提醒 ${safe(formatDateTime(detail._monthlyConfirmedAt))}</p><p>最近30根月K内已确认月线顶分型 · 完整参考前低 ${safe(detail.previous_price_low)}</p></div><button type="button" class="second-detail-close" data-monthly-close aria-label="关闭弹窗">×</button></header>${combinedAnnotatedCharts(weeklyConsolidationChart(detail,'价格',150),weeklyConsolidationChart(detail,'MACD',150))}<p class="macd-shape-note">完整前后绿段DIF、DEA均不创新低，价格严格创新低；日线底分型的低点实际日不得早于月线新低日，右侧日K收盘确认后提醒。</p></section></div>`:'';
-    return `<section><div class="daily-filters"><label>提醒日期 <select id="monthlySignalDate">${options}</select></label></div><div class="two-center-hero"><h2>月线盘整背驰一买</h2><p>月线零轴下MACD绿→红→绿 → 价格严格跌破同轮完整前低、DIF与DEA均不创新低 → 已收盘日线底分型确认后提示。</p></div>${monthlyTrackingSummary(model,rows)}${rows.length?`<div class="wrap"><table class="two-center-table focus-table"><thead><tr><th>排名</th><th>${model.asset_scope==='stocks_and_etfs'?'股票 / ETF':'股票'}</th><th>买入提醒条件</th><th>卖出提醒条件</th><th>月线背离依据</th><th>当前状态</th><th>看图核验</th><th>提醒后涨跌</th><th>T+1收益</th><th>T+3收益</th><th>T+5收益</th></tr></thead><tbody>${body}</tbody></table></div>`:'<p class="daily-note">所选日期暂无已确认提醒。</p>'}${model.current_month_complete===false?'<p class="preclose-warning">当月月K尚未收定：按截至行情日的实际日线计算；月线顶分型的右侧月K必须已收定。已确认提醒保留当时的结构与日线确认时间。</p>':''}<p class="daily-note">扫描范围：${model.asset_scope==='stocks_and_etfs'?'股票与ETF':'股票'} · 已核验 ${safe(model.coverage??'--')} / ${safe(model.universe_count??'--')} 只 · 本轮跳过 ${safe(model.failed_count??0)} 只（复权、行情或参考段无法核验）。行情截止 ${safe(formatDate(model.daily_date))} · 计算 ${safe(formatDateTime(model.generated_at))}。历史核验保留原日线确认时间，不补发过去的提醒。</p><details class="daily-rules" open><summary>模型条件与计算口径</summary><p>30根月K内已确认月线顶分型 → 月线零轴下绿→红→绿 → 价格创新低、DIF与DEA均不创新低 → 日线底分型收盘确认。</p><p>${safe(model.rules)}</p><p>${safe(model.implementation)}</p></details>${modal}</section>`;
+    return `<section><div class="daily-filters"><label>提醒日期 <select id="monthlySignalDate">${options}</select></label></div><div class="two-center-hero"><h2>月线盘整背驰一买</h2><p>月线零轴下MACD绿→红→绿 → 价格严格跌破同轮完整前低、DIF与DEA均不创新低 → 已收盘日线底分型确认后提示。</p></div>${monthlyTrackingSummary(model,rows.filter(row=>modelSectorAccept(state,row)))}${rows.length?`<div class="wrap"><table class="two-center-table focus-table"><thead><tr><th>排名</th><th>${model.asset_scope==='stocks_and_etfs'?'股票 / ETF':'股票'}</th><th>买入提醒条件</th><th>卖出提醒条件</th><th>月线背离依据</th><th>当前状态</th><th>看图核验</th><th>提醒后涨跌</th><th>T+1收益</th><th>T+3收益</th><th>T+5收益</th></tr></thead><tbody>${body}</tbody></table></div>`:'<p class="daily-note">所选日期暂无已确认提醒。</p>'}${model.current_month_complete===false?'<p class="preclose-warning">当月月K尚未收定：按截至行情日的实际日线计算；月线顶分型的右侧月K必须已收定。已确认提醒保留当时的结构与日线确认时间。</p>':''}<p class="daily-note">扫描范围：${model.asset_scope==='stocks_and_etfs'?'股票与ETF':'股票'} · 已核验 ${safe(model.coverage??'--')} / ${safe(model.universe_count??'--')} 只 · 本轮跳过 ${safe(model.failed_count??0)} 只（复权、行情或参考段无法核验）。行情截止 ${safe(formatDate(model.daily_date))} · 计算 ${safe(formatDateTime(model.generated_at))}。历史核验保留原日线确认时间，不补发过去的提醒。</p><details class="daily-rules" open><summary>模型条件与计算口径</summary><p>30根月K内已确认月线顶分型 → 月线零轴下绿→红→绿 → 价格创新低、DIF与DEA均不创新低 → 日线底分型收盘确认。</p><p>${safe(model.rules)}</p><p>${safe(model.implementation)}</p></details>${modal}</section>`;
 }
 function weeklyConsolidationFirstPanel(state){
     state.displayedAlertCount=0;
@@ -3669,7 +3684,7 @@ function weeklyConsolidationFirstPanel(state){
     const focusSignal=focusRow?shortCycleConditionState(evidenceOf(focusRow)).signal:null;
     const focusReplayNote=focusSignal?.['周线快照事后生成']?' 此记录是历史规则回放，周线结构快照为事后生成，并非当时实时信号。':'';
     const focusNotice=focusRow?`<p class="stock-lookup-focus"><strong>股票检索定位：</strong>${safe(focusRow.name)} ${safe(focusRow.code)} · 记录日期 ${safe(formatDate(state.focusDate||model.daily_date))}。该结构原始排名 #${safe(focusRow.rank??'--')}，${defaultRows.includes(focusRow)?'在当前时间范围内':'超出当前时间范围，已临时置顶展示'}；下表保留原始排名，并展示该笔买入、卖出条件依据。${safe(focusReplayNote)}</p>`:'';
-    return `<section>${historyView.controls}<div class="two-center-hero"><h2>周线盘整背驰一买</h2><p>周线零轴下MACD绿→红→绿 → 价格严格跌破同轮完整前低、DIF与DEA均不创新低 → ${safe(dailyConfirmationText)}。</p></div>${focusNotice}<label class="macd-lookback">价格新低距今上限 <select id="weeklyConsolidationAge">${ageOptions}</select></label><label class="macd-lookback">图表区间 <select id="weeklyConsolidationChartWeeks">${chartOptions}</select></label>${shortCycleFilterPanel(state,allRows,evidenceOf)}${shortCycleOutcomePanel('周线盘整背驰一买',rows,row=>String(row.code),evidenceOf,{date:model.daily_date})}<p class="daily-note">${safe(dailyConfirmationText)}；扫描包含股票与ETF，历史统计统一使用最近30个交易日。</p><div class="two-center-stats"><span><b>${rows.length}</b><small>当前展示</small></span><span><b>${safe(model.eligible)}</b><small>符合形态总数</small></span></div><p class="daily-note">周线完整底背离＋${safe(dailyConfirmationText)}；仅交易日收盘扫描提醒。提醒后涨跌计算至最新收盘或退出参考价；T+1/3/5只统计已触发买入提醒的股票，按提醒日收盘至后续市场交易日收盘结算；卖出仅由严格30分钟MACD顶背离触发，日线顶分型只作黄色提示。旧历史依据按原冻结规则展示，历史回放并非当时推送，未触发和未结算不计入胜率分母。</p>${referenceHtml}<details class="daily-rules" open><summary>模型条件与计算口径</summary><p>${safe(model.rules||'')}</p><p>${safe(model.implementation||'')}</p></details>${rows.length?`<div class="wrap"><table class="two-center-table focus-table"><thead><tr><th>排名</th><th>股票／ETF</th><th>买入提醒条件</th><th>入选原因</th><th>当前状态</th><th>看图核验</th><th>关键位置</th><th>选出／提醒触发时间</th><th>提醒后涨跌</th>${SHORT_CYCLE_HORIZONS.map(h=>`<th>T+${h}收益</th>`).join('')}<th>卖出提醒条件</th></tr></thead><tbody>${body}</tbody></table></div>`:'<p class="daily-note">当前参数下暂无已确认提醒的股票或ETF。</p>'}${modal}</section>`;
+    return `<section>${historyView.controls}<div class="two-center-hero"><h2>周线盘整背驰一买</h2><p>周线零轴下MACD绿→红→绿 → 价格严格跌破同轮完整前低、DIF与DEA均不创新低 → ${safe(dailyConfirmationText)}。</p></div>${focusNotice}<label class="macd-lookback">价格新低距今上限 <select id="weeklyConsolidationAge">${ageOptions}</select></label><label class="macd-lookback">图表区间 <select id="weeklyConsolidationChartWeeks">${chartOptions}</select></label>${shortCycleFilterPanel(state,allRows,evidenceOf)}${shortCycleOutcomePanel('周线盘整背驰一买',rows,row=>String(row.code),evidenceOf,{date:model.daily_date})}<p class="daily-note">${safe(dailyConfirmationText)}；扫描包含股票与ETF。</p><div class="two-center-stats"><span><b>${rows.length}</b><small>当前展示</small></span><span><b>${safe(model.eligible)}</b><small>符合形态总数</small></span></div><p class="daily-note">周线完整底背离＋${safe(dailyConfirmationText)}；仅交易日收盘扫描提醒。提醒后涨跌计算至最新收盘或退出参考价；T+1/3/5只统计已触发买入提醒的股票，按提醒日收盘至后续市场交易日收盘结算；卖出仅由严格30分钟MACD顶背离触发，日线顶分型只作黄色提示。旧历史依据按原冻结规则展示，历史回放并非当时推送，未触发和未结算不计入胜率分母。</p>${referenceHtml}<details class="daily-rules" open><summary>模型条件与计算口径</summary><p>${safe(model.rules||'')}</p><p>${safe(model.implementation||'')}</p></details>${rows.length?`<div class="wrap"><table class="two-center-table focus-table"><thead><tr><th>排名</th><th>股票／ETF</th><th>买入提醒条件</th><th>入选原因</th><th>当前状态</th><th>看图核验</th><th>关键位置</th><th>选出／提醒触发时间</th><th>提醒后涨跌</th>${SHORT_CYCLE_HORIZONS.map(h=>`<th>T+${h}收益</th>`).join('')}<th>卖出提醒条件</th></tr></thead><tbody>${body}</tbody></table></div>`:'<p class="daily-note">当前参数下暂无已确认提醒的股票或ETF。</p>'}${modal}</section>`;
 }
 function compoundPanel(state){
     const payload=dailyExtra.compound;
@@ -3809,6 +3824,7 @@ function enableRankSorting(table,sorts,key){
             });
             for(const group of ordered)for(const row of group.rows)body.append(row);
         }
+        if(table.applyModelSectorSort)table.applyModelSectorSort();
         for(const {cell,index,label,button} of controls){
             const active=sort?.index===index;
             cell.setAttribute('aria-sort',active?(sort.direction===1?'ascending':'descending'):'none');
@@ -4004,7 +4020,7 @@ function twoCenterPanel(){
     const currentRows=(model.max_b_age_pools?.[String(lookback)]||[]).filter(row=>Number(row['B距今天数'])<=bAge);
     const focusCode=String(state.focusCode||'').padStart(6,'0'),focusDate=dateKey(state.focusDate);
     const outcomes=dailyExtra.shortCycleOutcomes||{},cases=outcomes.cases||{};
-    const history=trendReminderHistory(outcomes,dailyExtra.shortCycleAlertRates||{},dailyExtra.navigationSignals?.dailyCloseReminders||dailyExtra.dailyCloseReminders);
+    const history=modelHistoryDisplayRows(trendReminderHistory(outcomes,dailyExtra.shortCycleAlertRates||{},dailyExtra.navigationSignals?.dailyCloseReminders||dailyExtra.dailyCloseReminders),state,data.daily_date||dailyExtra.dailyCloseReminders?.daily_date);
     const triggerDate=item=>{const digits=dateKey(item?.triggered_at);return digits?`${digits.slice(0,4)}-${digits.slice(4,6)}-${digits.slice(6,8)}`:''};
     const dates=[...new Set(history.map(triggerDate).filter(Boolean))].sort().reverse();
     const snapshotDigits=dateKey(data.daily_date||dailyExtra.dailyCloseReminders?.daily_date);
@@ -5378,10 +5394,12 @@ function installLegacyHistoryHandlers(content,state){
 }
 
 function installModelSectorFilter(content,id,state){
-    if(!['d2_alert','sixty_minute_macd','daily_macd','weekly_first','weekly_consolidation_first','two_centers'].includes(id))return;
+    if(!['d2_alert','sixty_minute_macd','daily_macd','weekly_first','weekly_consolidation_first','monthly_consolidation_first','two_centers'].includes(id))return;
     const mapping=dailyExtra.stockSectorMap||dailyExtra.legacyModelHistory?.sectors||{},records=[];
     content.querySelectorAll('table tbody tr').forEach(row=>{
         if(row.closest('[role="dialog"],.second-detail-modal'))return;
+        if(row.closest('table').closest('td,th'))return;
+        if(row.cells.length<2||[...row.cells].some(cell=>cell.colSpan>1))return;
         const cell=[...row.cells].slice(0,3).find(c=>/(?:^|\D)\d{6}(?:\D|$)/.test(c.textContent));if(!cell)return;
         const code=cell.textContent.match(/(?:^|\D)(\d{6})(?:\D|$)/)[1];
         const sector=mapping[code]?.name||(/ETF/i.test(cell.textContent)?'ETF':'未分类');
@@ -5395,11 +5413,51 @@ function installModelSectorFilter(content,id,state){
     });
     const groups=new Map();records.forEach(r=>{if(!groups.has(r.sector))groups.set(r.sector,new Set());groups.get(r.sector).add(r.code)});
     const selected=state.modelSector||'all',bar=document.createElement('div');bar.className='daily-filters model-sector-controls';
-    const names=[...groups.keys()].sort((a,b)=>a==='未分类'?1:b==='未分类'?-1:a.localeCompare(b,'zh-CN'));
+    const special=name=>name==='ETF'?1:name==='未分类'?2:0;
+    const compare=(a,b)=>special(a)-special(b)||
+        (!special(a)&&state.modelSectorSort==='count'?(groups.get(b)?.size||0)-(groups.get(a)?.size||0):0)||a.localeCompare(b,'zh-CN');
+    const names=[...groups.keys()].sort((a,b)=>state.modelSectorSort==='count'?compare(a,b):a==='未分类'?1:b==='未分类'?-1:a.localeCompare(b,'zh-CN'));
     if(selected!=='all'&&!groups.has(selected))names.push(selected);
-    bar.innerHTML=`<label>一级行业 <select data-model-sector><option value="all">全部一级行业</option>${names.map(n=>`<option value="${safe(n)}"${n===selected?' selected':''}>${safe(n)}（${groups.get(n)?.size||0}只）</option>`).join('')}</select></label>`;
+    bar.innerHTML=`<label>一级行业 <select data-model-sector><option value="all">全部一级行业</option>${names.map(n=>`<option value="${safe(n)}"${n===selected?' selected':''}>${safe(n)}（${groups.get(n)?.size||0}只）</option>`).join('')}</select></label><label>排序 <select data-model-sector-sort title="按当前日期和筛选范围内的去重股票数排列行业；同行业保留原顺序"><option value="default"${state.modelSectorSort!=='count'?' selected':''}>默认顺序</option><option value="count"${state.modelSectorSort==='count'?' selected':''}>行业股票数从多到少</option></select></label>`;
     records.forEach(r=>{r.row.hidden=selected!=='all'&&r.sector!==selected});
-    bar.querySelector('select').onchange=e=>{state.modelSector=e.target.value;draw()};stickyControls.append(bar);
+    bar.querySelector('[data-model-sector]').onchange=e=>{state.modelSector=e.target.value;draw()};
+    bar.querySelector('[data-model-sector-sort]').onchange=e=>{state.modelSectorSort=e.target.value;draw()};
+    if(id!=='d2_alert'){
+        const window=modelHistoryDisplayWindow(state),label=document.createElement('label');
+        label.innerHTML=`历史范围 <select data-model-history-sessions><option value="15"${state.historySessions!==30?' selected':''}>最近15个交易日${!window&&state.historySessions!==30?'（待核验）':''}</option><option value="30"${state.historySessions===30?' selected':''}>最近30个交易日${!window&&state.historySessions===30?'（待核验）':''}</option></select>`;
+        label.querySelector('select').onchange=e=>{
+            state.historySessions=Number(e.target.value);
+            state.weeklySignalDate=state.monthlySignalDate=state.macdDate=state.signalDate='latest';draw();
+        };
+        bar.prepend(label);
+    }
+    stickyControls.append(bar);
+    // Keep complete row/detail groups and their handlers together. Counting uses
+    // distinct codes, even when a stock has several frozen reminders.
+    const byNode=new Map(records.map(record=>[record.row,record]));
+    for(const record of records)if(record.row.tagName==='TR'){
+        let detail=record.row.nextElementSibling;
+        while(detail&&!byNode.has(detail)){
+            detail.hidden=record.row.hidden;detail=detail.nextElementSibling;
+        }
+    }
+    const parents=new Set(records.map(record=>record.row.parentNode));
+    for(const parent of parents){
+        const reorder=()=>{
+            if(state.modelSectorSort!=='count')return;
+            const batches=[];
+            for(const node of [...parent.children]){
+                const record=byNode.get(node);
+                if(record)batches.push({sector:record.sector,nodes:[node],order:batches.length});
+                else if(batches.length)batches[batches.length-1].nodes.push(node);
+            }
+            batches.sort((a,b)=>compare(a.sector,b.sector)||a.order-b.order);
+            for(const batch of batches)for(const node of batch.nodes)parent.append(node);
+        };
+        // Rank clicks reorder within each industry while this mode is active.
+        if(parent.tagName==='TBODY')parent.closest('table').applyModelSectorSort=reorder;
+        reorder();
+    }
 }
 style.textContent+=`.model-stock-sector{display:block!important;margin-top:5px;color:#64748b;font-size:12px;line-height:18px;white-space:normal}`;
 
@@ -6061,7 +6119,7 @@ function compactDailyControls(content,sticky){
     const parameters=[...row.querySelectorAll(':scope>.macd-lookback')];
     if(parameters.length){const group=document.createElement('span');group.className='daily-parameter-group';parameters[0].before(group);parameters.forEach(label=>group.append(label))}
     const labels=[...row.children];
-    const priority=node=>node.querySelector('[data-holding-date],[data-class-ii-date],[data-d2-alert-date],[data-d2-manual-date],[data-d2-bottom-date],[data-second-buy-bottom-date],[data-m30-signal-date],#twoCenterSignalDate,#dailyDate,[data-weekly-signal-date],[data-integrated-macd-date]')?0:node.matches('.daily-parameter-group')?20:node.querySelector('[data-short-cycle-filter]')?25:10;
+    const priority=node=>node.querySelector('[data-holding-date],[data-class-ii-date],[data-d2-alert-date],[data-d2-manual-date],[data-d2-bottom-date],[data-second-buy-bottom-date],[data-m30-signal-date],#twoCenterSignalDate,#monthlySignalDate,#dailyDate,[data-weekly-signal-date],[data-integrated-macd-date]')?0:node.matches('.daily-parameter-group')?20:node.querySelector('[data-short-cycle-filter]')?25:10;
     labels.sort((a,b)=>priority(a)-priority(b)).forEach(node=>row.append(node));
     const tabs=content.querySelector('.d2-inner-tabs,.holding-view-tabs');if(tabs)sticky.append(tabs);
     if(row.childElementCount)sticky.append(row);
