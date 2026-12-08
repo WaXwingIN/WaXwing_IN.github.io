@@ -5395,7 +5395,26 @@ function installLegacyHistoryHandlers(content,state){
     if(modal){const close=()=>{state.legacyDetail=null;draw()};modal.querySelector('[data-legacy-close]').onclick=close;modal.onclick=e=>{if(e.target===modal)close()};modal.querySelector('[data-legacy-period]').onchange=e=>{state.legacyPeriod=e.target.value;draw()}}
 }
 
+function modelFundFlowValue(code){
+    const snapshot=dailyExtra.modelFundFlow||{},row=snapshot.rows?.[code];
+    if(snapshot.date<String(dailyExtra.historyWindow?.through||''))return null;
+    if(snapshot.schema!=='model-fund-flow-v1'||snapshot.unit!=='CNY'||!row||row.status!=='ok'||row.date!==snapshot.date||row.main_net_inflow==null||row.main_net_inflow===''||typeof row.main_net_inflow==='boolean')return null;
+    const value=Number(row.main_net_inflow);return Number.isFinite(value)?value:null;
+}
+function modelFundFlowText(code){
+    const value=modelFundFlowValue(code);
+    if(value==null)return /^[56]/.test(code)?'资金流：不适用':'资金流：待核验';
+    const abs=Math.abs(value),amount=abs>=1e8?(value/1e8).toFixed(2)+'亿':(value/1e4).toFixed(2)+'万';
+    return '主力净流入 '+(value>0?'+':'')+amount;
+}
+function compareModelFundFlow(a,b){
+    const left=modelFundFlowValue(a.code),right=modelFundFlowValue(b.code);
+    if(left==null&&right==null)return a.order-b.order;
+    if(left==null)return 1;if(right==null)return -1;
+    return right-left||a.order-b.order;
+}
 function installModelSectorFilter(content,id,state){
+    const fundsEnabled=['weekly_first','weekly_consolidation_first','monthly_consolidation_first'].includes(id);
     if(!['d2_alert','sixty_minute_macd','daily_macd','weekly_first','weekly_consolidation_first','monthly_consolidation_first','two_centers'].includes(id))return;
     const mapping=dailyExtra.stockSectorMap||dailyExtra.legacyModelHistory?.sectors||{},records=[];
     content.querySelectorAll('table tbody tr').forEach(row=>{
@@ -5420,8 +5439,19 @@ function installModelSectorFilter(content,id,state){
         (!special(a)&&state.modelSectorSort==='count'?(groups.get(b)?.size||0)-(groups.get(a)?.size||0):0)||a.localeCompare(b,'zh-CN');
     const names=[...groups.keys()].sort((a,b)=>state.modelSectorSort==='count'?compare(a,b):a==='未分类'?1:b==='未分类'?-1:a.localeCompare(b,'zh-CN'));
     if(selected!=='all'&&!groups.has(selected))names.push(selected);
-    bar.innerHTML=`<label>一级行业 <select data-model-sector><option value="all">全部一级行业</option>${names.map(n=>`<option value="${safe(n)}"${n===selected?' selected':''}>${safe(n)}（${groups.get(n)?.size||0}只）</option>`).join('')}</select></label><label>排序 <select data-model-sector-sort title="按当前日期和筛选范围内的去重股票数排列行业；同行业保留原顺序"><option value="default"${state.modelSectorSort!=='count'?' selected':''}>默认顺序</option><option value="count"${state.modelSectorSort==='count'?' selected':''}>行业股票数从多到少</option></select></label>`;
+    bar.innerHTML=`<label>一级行业 <select data-model-sector><option value="all">全部一级行业</option>${names.map(n=>`<option value="${safe(n)}"${n===selected?' selected':''}>${safe(n)}（${groups.get(n)?.size||0}只）</option>`).join('')}</select></label><label>排序 <select data-model-sector-sort title="按当前日期和筛选范围内的去重股票数排列行业；同行业保留原顺序；资金流模式按所示日期净流入额排序"><option value="default"${!['count','funds'].includes(state.modelSectorSort)?' selected':''}>默认顺序</option><option value="count"${state.modelSectorSort==='count'?' selected':''}>行业股票数从多到少</option>${fundsEnabled?`<option value="funds"${state.modelSectorSort==='funds'?' selected':''}>主力净流入额从多到少</option>`:''}</select></label>`;
     records.forEach(r=>{r.row.hidden=selected!=='all'&&r.sector!==selected});
+    if(fundsEnabled&&state.modelSectorSort==='funds'){
+        const snapshot=dailyExtra.modelFundFlow||{},scope=records.filter(r=>selected==='all'||r.sector===selected);
+        const allCodes=new Set(scope.filter(r=>/^[036]/.test(r.code)&&r.sector!=='ETF').map(r=>r.code)),covered=[...allCodes].filter(code=>modelFundFlowValue(code)!=null).length;
+        const note=document.createElement('span');note.className='daily-note';
+        note.textContent=(covered&&snapshot.date?(snapshot.source||'资金流')+' '+formatDate(snapshot.date)+' · ':'资金流暂未取得有效数据 · ')+'覆盖 '+covered+'/'+allCodes.size+'只（按该日资金流排序）';
+        note.title=(snapshot.source||'资金流数据源')+'口径：主力净流入额为超大单与大单净流入合计；未知值排后。观察时间 '+(snapshot.observed_at||'--');bar.append(note);
+        records.forEach(record=>{const cell=record.row.cells?[...record.row.cells].find(c=>c.querySelector('.model-stock-sector')):null;if(!cell)return;
+            const label=document.createElement('small');label.className='model-stock-flow';label.textContent=modelFundFlowText(record.code);
+            const value=modelFundFlowValue(record.code);if(value!=null)label.style.color=value>0?'#dc2626':value<0?'#16a34a':'#64748b';cell.append(label);
+        });
+    }
     bar.querySelector('[data-model-sector]').onchange=e=>{state.modelSector=e.target.value;draw()};
     bar.querySelector('[data-model-sector-sort]').onchange=e=>{state.modelSectorSort=e.target.value;draw()};
     if(id!=='d2_alert'){
@@ -5446,14 +5476,14 @@ function installModelSectorFilter(content,id,state){
     const parents=new Set(records.map(record=>record.row.parentNode));
     for(const parent of parents){
         const reorder=()=>{
-            if(state.modelSectorSort!=='count')return;
+            if(state.modelSectorSort!=='count'&&!(fundsEnabled&&state.modelSectorSort==='funds'))return;
             const batches=[];
             for(const node of [...parent.children]){
                 const record=byNode.get(node);
-                if(record)batches.push({sector:record.sector,nodes:[node],order:batches.length});
+                if(record)batches.push({code:record.code,sector:record.sector,nodes:[node],order:batches.length});
                 else if(batches.length)batches[batches.length-1].nodes.push(node);
             }
-            batches.sort((a,b)=>compare(a.sector,b.sector)||a.order-b.order);
+            batches.sort((a,b)=>fundsEnabled&&state.modelSectorSort==='funds'?compareModelFundFlow(a,b):compare(a.sector,b.sector)||a.order-b.order);
             for(const batch of batches)for(const node of batch.nodes)parent.append(node);
         };
         // Rank clicks reorder within each industry while this mode is active.
