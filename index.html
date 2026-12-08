@@ -5415,6 +5415,7 @@ function compareModelFundFlow(a,b){
 }
 function installModelSectorFilter(content,id,state){
     const fundsEnabled=['weekly_first','weekly_consolidation_first','monthly_consolidation_first'].includes(id);
+    if(fundsEnabled&&!state.modelSectorSort)state.modelSectorSort='funds';
     if(!['d2_alert','sixty_minute_macd','daily_macd','weekly_first','weekly_consolidation_first','monthly_consolidation_first','two_centers'].includes(id))return;
     const mapping=dailyExtra.stockSectorMap||dailyExtra.legacyModelHistory?.sectors||{},records=[];
     content.querySelectorAll('table tbody tr').forEach(row=>{
