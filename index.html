@@ -5420,7 +5420,9 @@ function compareModelFundFlow(a,b){
 function installModelSectorFilter(content,id,state){
     const fundsEnabled=['weekly_first','weekly_consolidation_first','monthly_consolidation_first'].includes(id);
     const requested=id==='monthly_consolidation_first'?state.monthlySignalDate:state.weeklySignalDate;
-    const flowDate=requested&&requested!=='latest'&&requested!=='all'?requested:String(dailyExtra.historyWindow?.through||dailyExtra.modelFundFlow?.date||'');
+    const latestFunds=state.modelSectorSort==='funds_latest';
+    const fundSort=fundsEnabled&&['funds','funds_latest'].includes(state.modelSectorSort||'funds');
+    const flowDate=latestFunds?String(dailyExtra.modelFundFlow?.date||''):requested&&requested!=='latest'&&requested!=='all'?requested:String(dailyExtra.historyWindow?.through||dailyExtra.modelFundFlow?.date||'');
     if(fundsEnabled&&!state.modelSectorSort)state.modelSectorSort='funds';
     if(!['d2_alert','sixty_minute_macd','daily_macd','weekly_first','weekly_consolidation_first','monthly_consolidation_first','two_centers'].includes(id))return;
     const mapping=dailyExtra.stockSectorMap||dailyExtra.legacyModelHistory?.sectors||{},records=[];
@@ -5446,15 +5448,15 @@ function installModelSectorFilter(content,id,state){
         (!special(a)&&state.modelSectorSort==='count'?(groups.get(b)?.size||0)-(groups.get(a)?.size||0):0)||a.localeCompare(b,'zh-CN');
     const names=[...groups.keys()].sort((a,b)=>state.modelSectorSort==='count'?compare(a,b):a==='未分类'?1:b==='未分类'?-1:a.localeCompare(b,'zh-CN'));
     if(selected!=='all'&&!groups.has(selected))names.push(selected);
-    bar.innerHTML=`<label>一级行业 <select data-model-sector><option value="all">全部一级行业</option>${names.map(n=>`<option value="${safe(n)}"${n===selected?' selected':''}>${safe(n)}（${groups.get(n)?.size||0}只）</option>`).join('')}</select></label><label>排序 <select data-model-sector-sort title="按当前日期和筛选范围内的去重股票数排列行业；同行业保留原顺序；资金流模式按所示日期净流入额排序"><option value="default"${!['count','funds'].includes(state.modelSectorSort)?' selected':''}>默认顺序</option><option value="count"${state.modelSectorSort==='count'?' selected':''}>行业股票数从多到少</option>${fundsEnabled?`<option value="funds"${state.modelSectorSort==='funds'?' selected':''}>主力净流入额从多到少</option>`:''}</select></label>`;
+    bar.innerHTML=`<label>一级行业 <select data-model-sector><option value="all">全部一级行业</option>${names.map(n=>`<option value="${safe(n)}"${n===selected?' selected':''}>${safe(n)}（${groups.get(n)?.size||0}只）</option>`).join('')}</select></label><label>排序 <select data-model-sector-sort title="按当前日期和筛选范围内的去重股票数排列行业；同行业保留原顺序；资金流模式按所示日期净流入额排序"><option value="default"${!['count','funds','funds_latest'].includes(state.modelSectorSort)?' selected':''}>默认顺序</option><option value="count"${state.modelSectorSort==='count'?' selected':''}>行业股票数从多到少</option>${fundsEnabled?`<option value="funds"${state.modelSectorSort==='funds'?' selected':''}>提醒当日主力净流入额从多到少</option><option value="funds_latest"${state.modelSectorSort==='funds_latest'?' selected':''}>最新交易日净流入（观察）</option>`:''}</select></label>`;
     records.forEach(r=>{r.row.hidden=selected!=='all'&&r.sector!==selected});
-    if(fundsEnabled&&state.modelSectorSort==='funds'){
-        records.forEach(record=>{const match=record.row.textContent.match(/20\d{2}[\/-]\d{2}[\/-]\d{2}/);record.flowDate=requested==='all'?(match?match[0].replace(/\//g,'-'):'unknown'):flowDate});
+    if(fundSort){
+        records.forEach(record=>{const match=record.row.textContent.match(/20\d{2}[\/-]\d{2}[\/-]\d{2}/);record.flowDate=!latestFunds&&requested==='all'?(match?match[0].replace(/\//g,'-'):'unknown'):flowDate});
         const snapshot=modelFundFlowSnapshot(flowDate),scope=records.filter(r=>selected==='all'||r.sector===selected);
         const allCodes=new Set(scope.filter(r=>/^[036]/.test(r.code)&&r.sector!=='ETF').map(r=>r.code)),covered=[...allCodes].filter(code=>scope.some(r=>r.code===code&&modelFundFlowValue(code,r.flowDate)!=null)).length;
         const note=document.createElement('span');note.className='daily-note';
-        note.textContent=(requested==='all'?'按各提醒当日资金流 · ':flowDate?formatDate(flowDate)+' 资金流 · ':'资金流 · ')+'覆盖 '+covered+'/'+allCodes.size+'只（缺当日快照待核验）';
-        note.title=(snapshot.source||'资金流数据源')+'口径：主力净流入额为超大单与大单净流入合计；未知值排后。观察时间 '+(snapshot.observed_at||'--');bar.append(note);
+        note.textContent=(latestFunds?'最新交易日 '+formatDate(flowDate)+' 资金流（观察） · ':requested==='all'?'按各提醒当日资金流 · ':flowDate?formatDate(flowDate)+' 资金流 · ':'资金流 · ')+'覆盖 '+covered+'/'+allCodes.size+'只'+(snapshot.origin==='historical_backfill'?'（历史补录，非当时冻结排名）':covered<allCodes.size?'（缺当日数据待核验）':'');
+        note.title=(snapshot.source||'资金流数据源')+'口径：主力净流入额为超大单与大单净流入合计；未知值排后。核验时间 '+(snapshot.updated_at||snapshot.observed_at||'--');bar.append(note);
         records.forEach(record=>{const cell=record.row.cells?[...record.row.cells].find(c=>c.querySelector('.model-stock-sector')):null;if(!cell)return;
             const label=document.createElement('small');label.className='model-stock-flow';label.textContent=modelFundFlowText(record.code,record.flowDate);
             const value=modelFundFlowValue(record.code,record.flowDate);if(value!=null)label.style.color=value>0?'#dc2626':value<0?'#16a34a':'#64748b';cell.append(label);
@@ -5484,14 +5486,14 @@ function installModelSectorFilter(content,id,state){
     const parents=new Set(records.map(record=>record.row.parentNode));
     for(const parent of parents){
         const reorder=()=>{
-            if(state.modelSectorSort!=='count'&&!(fundsEnabled&&state.modelSectorSort==='funds'))return;
+            if(state.modelSectorSort!=='count'&&!fundSort)return;
             const batches=[];
             for(const node of [...parent.children]){
                 const record=byNode.get(node);
                 if(record)batches.push({code:record.code,flowDate:record.flowDate,sector:record.sector,nodes:[node],order:batches.length});
                 else if(batches.length)batches[batches.length-1].nodes.push(node);
             }
-            batches.sort((a,b)=>fundsEnabled&&state.modelSectorSort==='funds'?compareModelFundFlow(a,b):compare(a.sector,b.sector)||a.order-b.order);
+            batches.sort((a,b)=>fundSort?compareModelFundFlow(a,b):compare(a.sector,b.sector)||a.order-b.order);
             for(const batch of batches)for(const node of batch.nodes)parent.append(node);
         };
         // Rank clicks reorder within each industry while this mode is active.
