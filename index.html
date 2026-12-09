@@ -1676,7 +1676,7 @@ function renderDailyNavigation(id){
             key==='d2_alert'?(dailyExtra.d2Proximity&&dailyExtra.d2History?currentEffectiveAlertCount(key):dailyExtra.navigationSignals?.counts?.d2_alert??null):known?currentEffectiveAlertCount(key):null;
         const countTitle=key==='holding_pool'?'当前跟踪池操作笔数':key==='second'?'所选最新日期当前有效的类二买股票数':key==='d2_alert'?'最新数据日期的已确认提醒，同股只计一次':['daily_macd','sixty_minute_macd'].includes(key)?'最新行情日期的提醒股票数；历史记录见提醒日期':'最新数据日期、全部已确认提醒股票数，不限制漏斗；同股只计一次；历史日期和筛选数量见列表';
         return `<button type="button" id="daily-${key}" role="tab" data-daily="${key}" aria-controls="content" aria-selected="${key===id}" tabindex="${key===id?0:-1}">${label}${['stock_lookup','legacy_history'].includes(key)?'':` <span class="d2-nav-count" title="${countTitle}">${count==null?'待加载':Number(count)}</span>`}</button>`;
-    }).join('')+'<a class="daily-model-link" href="momentum-v6.html">V6动量</a>'+(publicCloudPage&&!publicStaticPage?'<button type="button" id="publicCloudNotifyToggle" aria-label="开启所有模型桌面提醒">🔔 开启桌面提醒</button>':'');
+    }).join('')+`<button type="button" id="daily-confluence_reference" role="tab" data-daily="confluence_reference" aria-selected="${id==='confluence_reference'}">行业共振参考</button>`+'<a class="daily-model-link" href="momentum-v6.html">V6动量</a>'+(publicCloudPage&&!publicStaticPage?'<button type="button" id="publicCloudNotifyToggle" aria-label="开启所有模型桌面提醒">🔔 开启桌面提醒</button>':'');
     const quickActions=document.createElement('div');quickActions.className='daily-quick-actions';quickActions.setAttribute('aria-label','常用入口');
     quickActions.innerHTML=`${publicCloudPage?'<button type="button" data-daily="holding_pool" data-public-holding-view="returns">模型收益</button><button type="button" data-daily="holding_pool" data-public-holding-view="simulation">每日买入试算</button>':'<button type="button" data-daily="holding_pool">持有跟踪池</button>'}<button type="button" data-daily="stock_lookup">股票检索</button><button type="button" data-daily="legacy_history">已停用模型历史</button>`;
     if(publicCloudPage&&id==='holding_pool')quickActions.querySelectorAll('[data-public-holding-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.publicHoldingView===(stateFor('holding_pool').publicHoldingView||'simulation'))));
@@ -1769,6 +1769,8 @@ async function loadDailyData(id,{checkVersion=true}={}){
                 ['d2History','d2_proximity_history.json'],
             ].map(async([key,file])=>{const {payload}=await fetchLiveJson(file,{live:false});if(key==='holdingPool'&&!isStrongHoldingPool(payload))return;dailyExtra[key]=key==='holdingPool'?normalizeD2HoldingPool(payload):payload;if(key==='classIiTracking')dailyExtra.classIiTrackingLive=true}));
             dailyExtra.lookupIncomplete=companions.some(result=>result.status==='rejected');
+        }else if(id==='confluence_reference'){
+            await loadDailyBundle('page/tab_confluence_reference');
         }else if(id==='m30_two_centers'){
             activeDaily='d2_alert';await loadDailyBundle('page/tab_d2_alert');
         }else{
@@ -1981,11 +1983,11 @@ requestAnimationFrame(syncDailyStickyOffset);
 function selectDaily(id){
     activeDaily=id;
     if(id==='daily_priority'){stateFor(id).priorityArchive=false;history.replaceState(null,'','#daily-priority')}
-    const routes={d2_alert:'d2-alert',holding_pool:'holding-pool',stock_lookup:'stock-lookup',second:'class-ii',legacy_history:'legacy-model-history',daily_macd:'daily-macd',sixty_minute_macd:'sixty-minute-macd',weekly_first:'weekly-first-buy',weekly_consolidation_first:'weekly-consolidation-first',monthly_consolidation_first:'monthly-consolidation-first',two_centers:'daily-first-buy'};
+    const routes={confluence_reference:'industry-confluence-reference',d2_alert:'d2-alert',holding_pool:'holding-pool',stock_lookup:'stock-lookup',second:'class-ii',legacy_history:'legacy-model-history',daily_macd:'daily-macd',sixty_minute_macd:'sixty-minute-macd',weekly_first:'weekly-first-buy',weekly_consolidation_first:'weekly-consolidation-first',monthly_consolidation_first:'monthly-consolidation-first',two_centers:'daily-first-buy'};
     if(routes[id])history.replaceState(null,'','#'+routes[id]);
     showDailyLoading(id);ensureDailyData(id);document.getElementById('daily-'+id)?.focus()
 }
-function handleDailyNavigationClick(e){const b=e.target.closest('[data-daily]');if(b){if(b.dataset.publicHoldingView)stateFor('holding_pool').publicHoldingView=b.dataset.publicHoldingView;selectDaily(b.dataset.daily)}}
+function handleDailyNavigationClick(e){const b=e.target.closest('[data-daily]');if(b){if(b.dataset.daily==='confluence_reference')history.replaceState(null,'','#industry-confluence-reference');if(b.dataset.publicHoldingView)stateFor('holding_pool').publicHoldingView=b.dataset.publicHoldingView;selectDaily(b.dataset.daily)}}
 dailyNav.onclick=handleDailyNavigationClick;
 dailyNav.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=[['daily_priority','每日优选'],...dailyModels.filter(([key])=>!['holding_pool','legacy_history','stock_lookup'].includes(key))];let i=tabs.findIndex(x=>x[0]===activeDaily),n=tabs.length;i=e.key==='Home'?0:e.key==='End'?n-1:(i+(e.key==='ArrowRight'?1:-1)+n)%n;selectDaily(tabs[i][0])};
 function dailyChart(path=[],ref=[]){
@@ -5395,6 +5397,28 @@ function installLegacyHistoryHandlers(content,state){
     if(modal){const close=()=>{state.legacyDetail=null;draw()};modal.querySelector('[data-legacy-close]').onclick=close;modal.onclick=e=>{if(e.target===modal)close()};modal.querySelector('[data-legacy-period]').onchange=e=>{state.legacyPeriod=e.target.value;draw()}}
 }
 
+function confluenceReferencePanel(state){
+    const ref=dailyExtra.confluenceReference||{},days=(ref.days||[]).slice(-15).reverse();
+    const chosen=state.refDate||ref.through,day=days.find(item=>item.date===chosen)||days[0];
+    if(!day)return '<section><h2>行业共振参考</h2><p>共振参考尚待核验，请稍后刷新。原模型名单可继续查看。</p></section>';
+    const board=state.refBoard||'mainboard',sector=state.refSector||'all',sort=state.refSort||'first';
+    const source=(day.rows||[]).filter(row=>row.board===board),sectors=[...new Set(source.map(row=>row.sector))].sort();
+    const rows=source.filter(row=>sector==='all'||row.sector===sector);
+    rows.sort((a,b)=>sort==='peers_up'?a.peers-b.peers:sort==='peers'?b.peers-a.peers:sort==='strength'?b.joint_strength-a.joint_strength:(Number(b.initial_confluence)-Number(a.initial_confluence))||b.peers-a.peers||b.joint_strength-a.joint_strength||a.code.localeCompare(b.code));
+    const value=(v,suffix='%')=>v==null?'待核验':`<span style="color:${v>0?'#dc2626':v<0?'#16a34a':'#64758a'}">${v>0?'+':''}${Number(v).toFixed(2)}${suffix}</span>`;
+    const market=day.market||{},marketText={strong:'中证1000：强势',weak:'中证1000：弱势',mixed:'中证1000：震荡',unknown:'大盘状态：待核验'}[market.state]||'大盘状态：待核验';
+    const study=ref.exit_study||{},studyHtml=state.refResearch?`<div class="table-wrap"><table><thead><tr><th>固定研究对照</th><th>参考净估值均值</th><th>正估值比例</th><th>平均收盘路径回撤</th></tr></thead><tbody>${(study.rows||[]).map(r=>`<tr><td>${safe(r.name)}</td><td>${value(r.mean_pct)}</td><td>${r.positive_pct.toFixed(1)}%</td><td>${value(r.drawdown_pct)}</td></tr>`).join('')}</tbody></table><p class="meta">截至 ${safe(study.through||'')}，仅64只已满10日老样本、6个识别日，53只集中同一天。按次日开盘和T+1作估值，部分一字K退出成交未知；开盘终点与原5日收盘成绩不同。大盘硬退出虽减少回撤，本轮也错过反弹，暂不作为正式卖出条件。</p></div>`:'';
+    return `<section><h2>行业共振参考</h2><p class="meta">观察日期 ${safe(day.date)} · ${safe(day.origin||'参考观察')} · 生成 ${safe(String(ref.generated_at||'待核验').replace('T',' ').replace('+08:00',''))} · 原周线模型旧名单的独立观察</p>
+    <div class="daily-filters"><label>观察日期 <select data-confluence="refDate">${days.map(d=>`<option value="${d.date}"${d.date===day.date?' selected':''}>${d.date} · ${d.rows.filter(r=>r.board===board).length}只</option>`).join('')}</select></label><label>范围 <select data-confluence="refBoard"><option value="mainboard"${board==='mainboard'?' selected':''}>主板</option><option value="growth20"${board==='growth20'?' selected':''}>20%组（探索）</option></select></label><label>一级行业 <select data-confluence="refSector"><option value="all">全部一级行业</option>${sectors.map(s=>`<option${s===sector?' selected':''}>${safe(s)}</option>`).join('')}</select></label><label>排序 <select data-confluence="refSort">${[['first','首次即共振优先'],['peers','同业共振数量从多到少'],['peers_up','同业共振数量从少到多'],['strength','价格与资金共同强度从高到低']].map(([k,n])=>`<option value="${k}"${sort===k?' selected':''}>${n}</option>`).join('')}</select></label></div>
+    <p>${marketText}${market.day_pct!=null?' · 当日 '+value(market.day_pct):''}${market.weak_and_falling?' · 弱势延续，注意风险':''}${market.break_previous_low?' · 指数收盘跌破前日低点':''}。${day.verified?'观察池资金与行情已核验':'覆盖 '+day.covered+'/'+day.pool+'，相对强度仅按已核验部分计算，请等待补齐。'}</p>
+    <p>近3日涨幅、累计主力净流入均在同日同涨跌幅组观察池前20%，且累计流入为正；同业另有至少2只同步满足。首次、持续及后续形成共振分别标注，仅供选股参考。</p>
+    <div class="table-wrap"><table><thead><tr><th>序号</th><th>股票／行业</th><th>观察状态</th><th>同业其他双强股</th><th>近3日涨幅</th><th>近3日主力净流入</th><th>涨幅／资金百分位</th><th>辅助观察</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td><b>${safe(r.name)}</b> ${safe(r.code)}<br><small>${safe(r.sector)}</small></td><td>${safe(r.state)}<br><small>${r.initial_confluence?'首次双强时即共振':'首次双强后形成共振'} · 区间首次 ${safe(r.first_joint_day)}</small></td><td>${r.peers}只</td><td>${value(r.price3_pct)}</td><td>${value(r.net3/1e4,'万元')}</td><td>${r.price_percentile.toFixed(1)} / ${r.flow_percentile.toFixed(1)}</td><td>${r.below_ma5===true?'收盘失守5日均线':r.below_ma5===false?'收盘在5日均线上':'均线状态待核验'}</td></tr>`).join('')||'<tr><td colspan="8">本范围当日暂无已核验的共振参考。</td></tr>'}</tbody></table></div>
+    <p class="meta">历史成绩仅统计“首次双强当天即同步共振”：2026/10/29—12/09主板5日参考净估值94/143为正，约65.7%；前段仅11只，20%组跨日期不稳定。不是实盘成交胜率，持续观察与后续共振不重复计入这项成绩。早期补算日期标为历史重建，原模型信号和冻结名次保持。</p><button type="button" class="wx-table-action" data-confluence-study>${state.refResearch?'收起':'查看'}大盘与退出研究</button>${studyHtml}</section>`;
+}
+function installConfluenceReferenceHandlers(root,state){
+    root.querySelectorAll('[data-confluence]').forEach(select=>select.addEventListener('change',()=>{state[select.dataset.confluence]=select.value;if(['refBoard','refDate'].includes(select.dataset.confluence))state.refSector='all';draw()}));
+    root.querySelector('[data-confluence-study]')?.addEventListener('click',()=>{state.refResearch=!state.refResearch;draw()});
+}
 function modelFundFlowSnapshot(day){
     const latest=dailyExtra.modelFundFlow||{};
     return !day||day===latest.date?latest:(latest.history?.[day]||{});
@@ -5569,7 +5593,7 @@ function preferredSuccessPanel(rows,payload){
 function installPreferredStatistics(content,id,state){
     if(!preferredPolicyActive())return;
     const oldPerformance=document.getElementById('openPerformance');if(oldPerformance)oldPerformance.hidden=true;
-    if(['daily_priority','legacy_history','stock_lookup'].includes(id))return;
+    if(['daily_priority','legacy_history','stock_lookup','confluence_reference'].includes(id))return;
     const payload=dailyExtra.preferredRecommendation,models={daily_macd:'日线MACD底背离选股法',sixty_minute_macd:'60分钟MACD底背离选股法',weekly_first:'周线类二买',weekly_consolidation_first:'周线盘整背驰一买',monthly_consolidation_first:'月线盘整背驰一买',two_centers:'日线趋势一买',d2_alert:'D2第二回调双路径提醒'};
     const requested=state.weeklySignalDate||state.macdDate||state.monthlySignalDate||state.signalDate||state.date||'latest';
     const day=requested==='latest'?payload.latest_date:requested==='all'?'all':String(requested).replace(/\D/g,'').slice(0,8);
@@ -5716,6 +5740,7 @@ function dailyPriorityPanel(state){
 style.textContent+=`.priority-panel details{margin:14px 0}.priority-confluence th,.priority-confluence td{text-align:left;vertical-align:top}.priority-confluence td:nth-child(6){max-width:250px;white-space:normal}.priority-confluence td:last-child p{max-width:480px;white-space:normal}.priority-session{margin-top:24px}.priority-market{border:1px solid #0f817e;background:#f0fafa;border-radius:9px;padding:14px 16px}.priority-model{margin:20px 0}.priority-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.priority-pick{min-width:0;background:#fff;border:1px solid #dbe3ed;border-radius:9px;padding:16px}.priority-pick h4{margin:0 0 10px;font-size:16px;color:#203247}.priority-pick h4 small{font-size:12px;font-weight:400;color:#64748b}.priority-pick dl{margin:12px 0}.priority-pick dl>div{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;margin:8px 0}.priority-pick dt{color:#0f817e;font-weight:700}.priority-pick dd{margin:0;line-height:1.6;overflow-wrap:anywhere}.priority-pick p{line-height:1.7;overflow-wrap:anywhere}.priority-summary{min-width:1180px}.priority-held-average small,.priority-operation-average small{display:block}.priority-summary tfoot{background:#edf2f8;font-weight:600}.priority-roster{min-width:760px}.priority-roster td{vertical-align:top}.priority-roster td small{display:block;margin-top:4px;color:#64758a}.priority-roster button{white-space:nowrap}#priority-analysis{scroll-margin-top:180px}.priority-pick details{border-top:1px solid #e2e8f0;padding-top:10px}.priority-panel summary{cursor:pointer;color:#2563eb}@media(max-width:760px){.priority-grid{grid-template-columns:1fr}.priority-pick{padding:14px}.priority-market{padding:12px}}`;
 draw=function(){
     if(!data)return;
+    if(!initialD2RouteChecked&&location.hash==='#industry-confluence-reference')activeDaily='confluence_reference';
     if(publicCloudPage&&!publicCloudAvailable&&publicCloudVersion){
         document.getElementById('content').innerHTML='<p class="daily-error" role="alert">腾讯云已核验数据暂不可用，请稍后重试。</p>';
         return;
@@ -5728,6 +5753,7 @@ draw=function(){
         if(location.hash==='#class-ii')activeDaily='second';
         else if(location.hash==='#legacy-model-history')activeDaily='legacy_history';
         else if(location.hash==='#stock-lookup')activeDaily='stock_lookup';
+        else if(location.hash==='#industry-confluence-reference')activeDaily='confluence_reference';
         else if(location.hash==='#weekly-first-buy')activeDaily='weekly_first';
         else if(location.hash==='#weekly-consolidation-first')activeDaily='weekly_consolidation_first';
         else if(location.hash==='#monthly-consolidation-first')activeDaily='monthly_consolidation_first';
@@ -5821,6 +5847,7 @@ draw=function(){
     else if(id==='daily_macd'||id==='sixty_minute_macd'){content.innerHTML=integratedMacdPanel(id,state)}
     else if(id==='weekly_first'){content.innerHTML=weeklyFirstBuyPanel(state)}
     else if(id==='weekly_consolidation_first'){content.innerHTML=weeklyConsolidationFirstPanel(state)}
+    else if(id==='confluence_reference'){content.innerHTML=confluenceReferencePanel(state)}
     else if(id==='monthly_consolidation_first'){content.innerHTML=monthlyConsolidationFirstPanel(state)}
     else if(id==='legacy_history'){content.innerHTML=legacyModelsPanel(state)}
     else{content.innerHTML=patternPanel(id,state)}
@@ -5832,6 +5859,7 @@ draw=function(){
     if(['daily_macd','weekly_consolidation_first','monthly_consolidation_first'].includes(id))content.insertAdjacentHTML('beforeend',threeModelComparisonPanel());
     installModelFunnelHandlers(content,id,state);
     installPreferredStatistics(content,id,state);
+    if(id==='confluence_reference')installConfluenceReferenceHandlers(content,state);
     if(id==='second'){
         content.querySelectorAll('[data-class-ii-page]').forEach(button=>button.addEventListener('click',()=>{state.secondPage=Number(button.dataset.classIiPage);draw()}));
         content.querySelector('[data-class-ii-date]')?.addEventListener('change',event=>{state.secondDate=event.target.value;state.secondPage=0;state.secondDetailCode=null;draw()});
@@ -6161,7 +6189,7 @@ function compactDailyControls(content,sticky){
     const parameters=[...row.querySelectorAll(':scope>.macd-lookback')];
     if(parameters.length){const group=document.createElement('span');group.className='daily-parameter-group';parameters[0].before(group);parameters.forEach(label=>group.append(label))}
     const labels=[...row.children];
-    const priority=node=>node.querySelector('[data-holding-date],[data-class-ii-date],[data-d2-alert-date],[data-d2-manual-date],[data-d2-bottom-date],[data-second-buy-bottom-date],[data-m30-signal-date],#twoCenterSignalDate,#monthlySignalDate,#dailyDate,[data-weekly-signal-date],[data-integrated-macd-date]')?0:node.matches('.daily-parameter-group')?20:node.querySelector('[data-short-cycle-filter]')?25:10;
+    const priority=node=>node.querySelector('[data-confluence="refDate"],[data-holding-date],[data-class-ii-date],[data-d2-alert-date],[data-d2-manual-date],[data-d2-bottom-date],[data-second-buy-bottom-date],[data-m30-signal-date],#twoCenterSignalDate,#monthlySignalDate,#dailyDate,[data-weekly-signal-date],[data-integrated-macd-date]')?0:node.matches('.daily-parameter-group')?20:node.querySelector('[data-short-cycle-filter]')?25:10;
     labels.sort((a,b)=>priority(a)-priority(b)).forEach(node=>row.append(node));
     const tabs=content.querySelector('.d2-inner-tabs,.holding-view-tabs');if(tabs)sticky.append(tabs);
     if(row.childElementCount)sticky.append(row);
