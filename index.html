@@ -313,7 +313,7 @@ body.waxwing-ui .d2-bottom-reminders{margin-top:4px;color:#64758a;font-size:12px
         }).observe(document.body, {childList:true, subtree:true, characterData:true});
     } else window.setInterval(function () { if (document.body) enhance(document.body); }, 1000);
 }());
-</script><main><div class="market-title-row"><div class="market-title-block"><div class="market-brand">WaXwing / 行情模型</div><h1 class="market-page-title">市场观察</h1></div></div><div id="meta" class="meta"></div><section id="focusWatch" class="focus-watch" aria-label="下一交易日重点盯盘" hidden></section><div class="review-bar"><button id="openPerformance" class="review-btn" type="button">历史命中复盘 <span id="performanceCount" class="review-count">0</span></button><span id="performanceBrief" class="review-brief">点击查看最近3个工作日</span></div><div id="performanceModal" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="performanceTitle"><div class="modal-panel"><div class="modal-head"><h2 id="performanceTitle">历史命中复盘</h2><button id="closePerformance" class="modal-close" type="button" aria-label="关闭">×</button></div><div id="performance" class="modal-body"></div></div></div><div class="gate" id="ruleGate"><label for="rulePass">模型条件</label><input id="rulePass" type="password" inputmode="numeric" autocomplete="current-password" placeholder="输入口令"><button id="unlockRules" type="button">查看</button><span id="ruleMsg">条件已隐藏</span></div><div class="tabs"></div><div id="content"></div><script>
+</script><main><div class="market-title-row"><div class="market-title-block"><div class="market-brand">WaXwing / 行情模型</div><h1 class="market-page-title">市场观察</h1></div></div><div id="meta" class="meta"></div><!--waxwing-hourly-entry-start--><button id="waxwingHourlyLaunch" type="button" class="wx-table-action wx-hourly-launch" aria-expanded="false">月周线60分钟 · 午间资金</button><section id="waxwingHourlyPanel" class="wx-hourly-panel" style="display:none"></section><!--waxwing-hourly-entry-end--><section id="focusWatch" class="focus-watch" aria-label="下一交易日重点盯盘" hidden></section><div class="review-bar"><button id="openPerformance" class="review-btn" type="button">历史命中复盘 <span id="performanceCount" class="review-count">0</span></button><span id="performanceBrief" class="review-brief">点击查看最近3个工作日</span></div><div id="performanceModal" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="performanceTitle"><div class="modal-panel"><div class="modal-head"><h2 id="performanceTitle">历史命中复盘</h2><button id="closePerformance" class="modal-close" type="button" aria-label="关闭">×</button></div><div id="performance" class="modal-body"></div></div></div><div class="gate" id="ruleGate"><label for="rulePass">模型条件</label><input id="rulePass" type="password" inputmode="numeric" autocomplete="current-password" placeholder="输入口令"><button id="unlockRules" type="button">查看</button><span id="ruleMsg">条件已隐藏</span></div><div class="tabs"></div><div id="content"></div><script>
 
 function drawFocus(payload){
     const box=document.getElementById('focusWatch'),f=payload.focus_watchlist;
@@ -6726,14 +6726,24 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
         var more=box.querySelector('[data-hourly-more]');if(more)more.onclick=function(){showAllFunds=!showAllFunds;render();};
     }
     function mount() {
-        if (button || !document.body) return;
+        if (!document.body || (button && document.getElementById('waxwingHourlyLaunch')===button)) return;
         var host=document.getElementById('meta');
         if (!host) return;
-        button=document.createElement('button'); button.type='button';button.appendChild(document.createTextNode('月周线60分钟 · 午间资金'));
-        button.className='wx-table-action wx-hourly-launch';button.setAttribute('aria-expanded','false');
-        host.parentNode.insertBefore(button,host.nextSibling);
-        box=document.createElement('section');box.className='wx-hourly-panel';box.style.display='none';
-        button.parentNode.insertBefore(box,button.nextSibling);
+        button=document.getElementById('waxwingHourlyLaunch');
+        if(!button){
+            button=document.createElement('button');button.id='waxwingHourlyLaunch';button.type='button';button.appendChild(document.createTextNode('月周线60分钟 · 午间资金'));
+            button.className='wx-table-action wx-hourly-launch';button.setAttribute('aria-expanded','false');
+            host.parentNode.insertBefore(button,host.nextSibling);
+        }
+        box=document.getElementById('waxwingHourlyPanel');
+        if(!box){
+            box=document.createElement('section');box.id='waxwingHourlyPanel';box.className='wx-hourly-panel';box.style.display='none';
+            button.parentNode.insertBefore(box,button.nextSibling);
+        }
+        // The model application inserts its sticky navigation after metadata.
+        // Keep this independent entry ahead of that navigation after it loads.
+        if(host.nextSibling!==button)host.parentNode.insertBefore(button,host.nextSibling);
+        if(button.nextSibling!==box)button.parentNode.insertBefore(box,button.nextSibling);
         button.onclick=function(){open=!open;box.style.display=open?'block':'none';button.setAttribute('aria-expanded',String(open));render();};
     }
     function notify(data) {
