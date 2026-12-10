@@ -153,6 +153,37 @@ dialog[data-d2-bottom-dialog] .wx-reminder-details summary{color:var(--wx-blue);
  body.waxwing-ui .second-buy-bottom-card .d2-condition-table td:last-child{grid-column:1/-1;padding-top:0!important}
 }
 body.waxwing-ui .d2-bottom-reminders{margin-top:4px;color:#64758a;font-size:12px}body.waxwing-ui .d2-bottom-reminders summary{cursor:pointer;color:#2563eb}body.waxwing-ui .d2-bottom-reminders ul{margin:6px 0;padding-left:16px}body.waxwing-ui .d2-bottom-reminders li{margin:6px 0}body.waxwing-ui .d2-bottom-reminders small{display:block}
+</style><style id="waxwingHourlyStyle">/* Shared WaXwing typography, header rhythm and control sizing. */
+/* Hourly observations: stacked cards remain readable in browsers without grid. */
+.wx-hourly-panel{box-sizing:border-box;margin:16px 0 24px;min-width:0;color:#203247;font:14px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+.wx-hourly-launch{box-sizing:border-box;height:36px;min-height:36px;margin:0 8px 12px 0;padding:7px 12px;border:1px solid #dce5ee;border-radius:7px;background:#fff;color:#2563eb;font-family:inherit;font-size:14px;line-height:20px;cursor:pointer}
+.wx-hourly-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 4px}
+.wx-hourly-panel .wx-hourly-head h2{margin:0;font-size:19px;font-weight:600;line-height:1.5}
+.wx-hourly-panel .wx-hourly-meta{margin:0 0 14px;color:#64758a;font-size:12px;line-height:1.7}
+.wx-hourly-panel .wx-hourly-text-button{padding:0;min-height:28px;border:0;background:transparent;color:#2563eb;font-family:inherit;font-size:12px;line-height:1.7;white-space:nowrap;cursor:pointer}
+.wx-hourly-rules{margin:0 0 14px;padding:12px 14px;border-radius:7px;background:#eaf0f7;color:#64758a;font-size:12px}
+.wx-hourly-signals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.wx-hourly-signal{box-sizing:border-box;min-width:0;padding:16px;margin:0 0 12px;background:#fff;border:1px solid #dce5ee;border-radius:9px}
+.wx-hourly-signal-top,.wx-hourly-signal-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.wx-hourly-panel .wx-hourly-name{display:block;color:#203247;font-size:15px;font-weight:600;line-height:1.5}
+.wx-hourly-code{display:block;margin-top:2px;color:#64758a;font-size:12px;letter-spacing:.4px;line-height:1.5}
+.wx-hourly-origin{flex-shrink:0;padding:3px 8px;border-radius:5px;background:#f0f3f7;color:#64758a;font-size:12px;white-space:nowrap}
+.wx-hourly-origin.is-live{color:#17645e;background:#e7f2ee}
+.wx-hourly-signal-foot{margin-top:14px;padding-top:10px;border-top:1px solid #edf1f6;color:#64758a;font-size:12px;line-height:1.7}
+.wx-hourly-signal-foot time{color:#203247;white-space:nowrap}
+.wx-hourly-funds{margin-top:26px;padding:18px 20px;background:#fff;border:1px solid #dce5ee;border-radius:9px}
+.wx-hourly-unit{color:#64758a;font-size:12px;white-space:nowrap}
+.wx-hourly-panel .wx-hourly-rank-list{margin:0;padding:0;list-style:none}
+.wx-hourly-rank-list li{display:flex;align-items:center;gap:12px;margin:0;padding:12px 0;border-top:1px solid #edf1f6}
+.wx-hourly-rank{width:24px;flex:0 0 24px;color:#8b99aa;font-size:13px;text-align:center}
+.wx-hourly-rank.is-top{color:#2563eb;font-weight:600}
+.wx-hourly-rank-stock{flex:1;min-width:0}
+.wx-hourly-panel .wx-hourly-amount{flex-shrink:0;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wx-hourly-amount.is-positive{color:#c23934}.wx-hourly-amount.is-negative{color:#18835a}
+.wx-hourly-panel .wx-hourly-footnote{margin:12px 0 0;color:#64758a;font-size:12px}
+.wx-hourly-panel .wx-hourly-empty{margin:0;padding:22px 14px;border:1px dashed #dce5ee;border-radius:7px;color:#64758a;text-align:center;font-size:13px}
+.wx-hourly-panel .wx-hourly-more{display:block;width:100%;margin:8px 0 0;padding:8px;border:0;border-radius:6px;background:#f3f6fa;color:#2563eb;cursor:pointer}
+@media(max-width:700px){.wx-hourly-signals{grid-template-columns:minmax(0,1fr)}.wx-hourly-funds{padding:16px}.wx-hourly-signal{padding:14px}.wx-hourly-panel .wx-hourly-head h2{font-size:18px}}
 </style></head><body class="daily-ui-booting waxwing-ui"><script>/* Shared ES5 controls for model, holding and history pages. */
 (function () {
     if (window.__waxwingStockCodeCopy) return;
@@ -6560,76 +6591,6 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, false);
     else start();
 })();
-</script><script data-waxwing-hourly="1">/* ES5: published observations only; never initiates scans or SSH. */
-(function () {
-    'use strict';
-    if (window.__waxwingHourlyClient) return;
-    window.__waxwingHourlyClient = true;
-    var payload = null, box = null, button = null, open = false;
-    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-    function today() { return new Date(new Date().getTime() + 28800000).toISOString().slice(0,10); }
-    function millis(s) { return Date.parse(String(s || '').replace(' ', 'T') + (/Z|[+]\d\d:\d\d$/.test(s || '') ? '' : '+08:00')); }
-    function sources(row) { var a = [], k; for (k in row.sources) if (Object.prototype.hasOwnProperty.call(row.sources,k)) a.push(k); return a.join('＋'); }
-    function render() {
-        if (!box || !open) return;
-        var data = payload || {}, rows = data.visible_events || [], noon = data.noon || {}, i, r;
-        var html = '<h2 style="margin:0 0 8px;color:#203247">月周线60分钟观察</h2><p>月线历史正式提醒＋周线最近3交易日正式提醒。历史入选不代表当前高周期背离仍有效；60分钟已收盘底背离仅作观察。</p>';
-        html += '<p style="color:#63758a">检查时点：' + esc(data.cutoff || '尚未检查') + ' · 核验 ' + esc(data.verified == null ? '--' : data.verified) + '/' + esc(data.pool_count == null ? '--' : data.pool_count) + '只</p>';
-        html += '<table style="width:100%;border-collapse:collapse"><thead><tr><th>股票</th><th>来源</th><th>60分钟确认</th><th>记录</th></tr></thead><tbody>';
-        rows = rows.slice(0).sort(function(a,b){return a.confirmed_at < b.confirmed_at ? 1 : a.confirmed_at > b.confirmed_at ? -1 : 0;});
-        for (i=0;i<rows.length;i++) { r=rows[i]; html += '<tr><td>'+esc(r.name)+' '+esc(r.code)+'</td><td>'+esc(sources(r))+'</td><td>'+esc(r.confirmed_at)+'</td><td>'+esc(r.origin)+'</td></tr>'; }
-        if (!rows.length) html += '<tr><td colspan="4">暂无已核验记录</td></tr>';
-        html += '</tbody></table>';
-        if ((data.unknown || []).length) html += '<p>待核验 '+data.unknown.length+'只，本轮不生成提示。</p>';
-        html += '<h3>午间资金流入排序</h3><p style="color:#63758a">'+esc(noon.cutoff || '尚无午间快照')+' · 覆盖 '+esc(noon.covered == null ? '--' : noon.covered)+'/'+esc(noon.requested == null ? '--' : noon.requested)+'只 · 取数 '+esc(noon.observed_at || '--')+'</p>';
-        html += '<p>按11:30主力净流入额从多到少；供应商资金分类，缺失不作0。</p><table style="width:100%;border-collapse:collapse"><thead><tr><th>排名</th><th>股票</th><th>主力净流入（万元）</th></tr></thead><tbody>';
-        rows = noon.rows || [];
-        for (i=0;i<rows.length;i++) { r=rows[i]; html += '<tr><td>'+esc(r.rank)+'</td><td>'+esc(r.name)+' '+esc(r.code)+'</td><td style="color:'+(r.main_net_inflow>=0?'#c23934':'#18835a')+'">'+esc((r.main_net_inflow/10000).toFixed(2))+'</td></tr>'; }
-        if (!rows.length) html += '<tr><td colspan="3">暂无可核验的午间排名</td></tr>';
-        box.innerHTML=html+'</tbody></table>';
-    }
-    function mount() {
-        if (button || !document.body) return;
-        var host=document.getElementById('meta');
-        if (!host) return;
-        button=document.createElement('button'); button.type='button';button.appendChild(document.createTextNode('月周线60分钟 · 午间资金'));
-        button.style.cssText='margin:8px 8px 8px 0;padding:8px 12px;border:1px solid #d6e0eb;border-radius:6px;background:white;color:#203247;cursor:pointer';
-        host.parentNode.insertBefore(button,host.nextSibling);
-        box=document.createElement('section');box.style.cssText='display:none;background:#fff;border:1px solid #d6e0eb;border-radius:8px;padding:16px;margin:8px 0 16px;max-height:70vh;overflow:auto;color:#203247;font-size:14px;line-height:1.7';
-        button.parentNode.insertBefore(box,button.nextSibling);
-        button.onclick=function(){open=!open;box.style.display=open?'block':'none';render();};
-    }
-    function notify(data) {
-        var rows=data.visible_events || [], fresh=[], seen={}, i,r,at,observed,now=new Date().getTime();
-        try {seen=JSON.parse(localStorage.getItem('waxwing-month-week-m60-seen-v1') || '{}');} catch(e){return;}
-        for(i=0;i<rows.length;i++) {
-            r=rows[i];at=millis(r.confirmed_at);observed=millis(r.observed_at);
-            if(r.origin==='实时观察' && r.confirmed_at.slice(0,10)===today() && now>=at && now-at<=2700000 && observed>=at && observed<=now && !seen[r.id])fresh.push(r);
-        }
-        if(!fresh.length)return;
-        var names=[];for(i=0;i<fresh.length;i++)names.push(fresh[i].name+' '+fresh[i].code);
-        // Permission follows the site's existing browser notification opt-in.
-        if(window.Notification && Notification.permission==='granted' &&
-                (typeof d2NotificationEnabled !== 'function' || d2NotificationEnabled())) {
-            try {new Notification('WaXwing · 月周线60分钟底背离',{body:names.join('、'),tag:'waxwing-month-week-m60'});}catch(e){}
-        }
-        button.style.background='#fff4da';button.title='新增：'+names.join('、');
-        for(i=0;i<fresh.length;i++)seen[fresh[i].id]=true;
-        try{localStorage.setItem('waxwing-month-week-m60-seen-v1',JSON.stringify(seen));}catch(e){}
-    }
-    window.waxwingHourlyUpdate=function(data){
-        if(!data || data.schema!=='month-week-hourly-observation-v1')return;
-        if(payload && millis(data.generated_at)<millis(payload.generated_at))return;
-        payload=data;mount();render();if(button)notify(data);
-    };
-    function refresh(){
-        mount();
-        if(location.hostname.toLowerCase()==='waxwingin.github.io')return;
-        var xhr=new XMLHttpRequest();xhr.open('GET','/api/hourly-observations?t='+new Date().getTime(),true);
-        xhr.onreadystatechange=function(){if(xhr.readyState===4 && xhr.status===200){try{window.waxwingHourlyUpdate(JSON.parse(xhr.responseText));}catch(e){}}};xhr.send(null);
-    }
-    refresh();setInterval(refresh,30000);
-}());
 </script><script data-waxwing-signal-feed="1">/* Public observed reminders, independent of full Pages builds. No account writes. */
 (function () {
     'use strict';
@@ -6724,4 +6685,89 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
     setInterval(refresh, 15000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 })();
+</script><script data-waxwing-hourly="1">/* ES5: published observations only; never initiates scans or SSH. */
+(function () {
+    'use strict';
+    if (window.__waxwingHourlyClient) return;
+    window.__waxwingHourlyClient = true;
+    var payload = null, box = null, button = null, open = false, showRules = false, showAllFunds = false;
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+    function today() { return new Date(new Date().getTime() + 28800000).toISOString().slice(0,10); }
+    function millis(s) { return Date.parse(String(s || '').replace(' ', 'T') + (/Z|[+]\d\d:\d\d$/.test(s || '') ? '' : '+08:00')); }
+    function sources(row) { var a = [], k; for (k in row.sources) if (Object.prototype.hasOwnProperty.call(row.sources,k)) a.push(k); return a.join('＋'); }
+    function timeLabel(value) { return value ? String(value).replace(/-/g,'/').slice(5,16) : '尚未检查'; }
+    function stockLabel(row) { return '<span class="wx-hourly-name">'+esc(row.name)+'</span><span class="wx-hourly-code">'+esc(row.code)+'</span>'; }
+    function render() {
+        if (!box || !open) return;
+        var data = payload || {}, rows = data.visible_events || [], noon = data.noon || {}, i, r;
+        var html = '<div class="wx-hourly-head"><h2>月周线60分钟观察</h2><button type="button" class="wx-hourly-text-button" data-hourly-rules aria-expanded="'+showRules+'">'+(showRules?'收起规则':'查看规则')+'</button></div>';
+        html += '<p class="wx-hourly-meta">'+esc(timeLabel(data.cutoff))+' 检查 · 已核验 '+esc(data.verified == null ? '--' : data.verified)+' / '+esc(data.pool_count == null ? '--' : data.pool_count)+'只</p>';
+        html += '<p class="wx-hourly-rules" style="display:'+(showRules?'block':'none')+'">月线历史正式提醒＋周线最近3交易日正式提醒；仅检查已收盘60分钟底背离。历史入选不代表高周期背离当前仍有效，信号仅作观察。</p><div class="wx-hourly-signals">';
+        rows = rows.slice(0).sort(function(a,b){return a.confirmed_at < b.confirmed_at ? 1 : a.confirmed_at > b.confirmed_at ? -1 : 0;});
+        for (i=0;i<rows.length;i++) {
+            r=rows[i];
+            html += '<article class="wx-hourly-signal"><div class="wx-hourly-signal-top"><div>'+stockLabel(r)+'</div><span class="wx-hourly-origin'+(r.origin==='实时观察'?' is-live':'')+'">'+esc(r.origin)+'</span></div><div class="wx-hourly-signal-foot"><span>'+esc(sources(r))+'提醒后</span><time title="'+esc(r.confirmed_at)+'">'+esc(timeLabel(r.confirmed_at))+' 确认</time></div></article>';
+        }
+        if (!rows.length) html += '<p class="wx-hourly-empty">暂无已核验的60分钟信号</p>';
+        html += '</div>';
+        if ((data.unknown || []).length) html += '<p class="wx-hourly-meta">'+data.unknown.length+'只待核验，本轮不提示。</p>';
+        html += '<section class="wx-hourly-funds"><div class="wx-hourly-head"><h2>午间资金流入排序</h2><span class="wx-hourly-unit">万元</span></div><p class="wx-hourly-meta">'+(noon.cutoff?esc(timeLabel(noon.cutoff))+' · 覆盖 '+esc(noon.covered)+' / '+esc(noon.requested)+'只':'尚无午间快照')+'</p>';
+        rows = noon.rows || [];
+        html += '<ol class="wx-hourly-rank-list">';
+        for (i=0;i<rows.length && (showAllFunds || i<20);i++) {
+            r=rows[i];html += '<li><span class="wx-hourly-rank'+(i<3?' is-top':'')+'">'+esc(r.rank)+'</span><div class="wx-hourly-rank-stock">'+stockLabel(r)+'</div><strong class="wx-hourly-amount '+(r.main_net_inflow>=0?'is-positive':'is-negative')+'">'+esc((r.main_net_inflow/10000).toFixed(2))+'</strong></li>';
+        }
+        html += '</ol>';
+        if (!rows.length) html += '<p class="wx-hourly-empty">11:30收盘后更新</p>';
+        if (rows.length>20) html += '<button type="button" class="wx-hourly-more" data-hourly-more>'+(showAllFunds?'收起为前20只':'查看全部 '+rows.length+'只')+'</button>';
+        html += '<p class="wx-hourly-footnote">主力净流入额降序，缺失不作0。'+(noon.observed_at?' 取数 '+esc(timeLabel(noon.observed_at)):'')+'</p></section>';
+        box.innerHTML=html;
+        box.querySelector('[data-hourly-rules]').onclick=function(){showRules=!showRules;render();};
+        var more=box.querySelector('[data-hourly-more]');if(more)more.onclick=function(){showAllFunds=!showAllFunds;render();};
+    }
+    function mount() {
+        if (button || !document.body) return;
+        var host=document.getElementById('meta');
+        if (!host) return;
+        button=document.createElement('button'); button.type='button';button.appendChild(document.createTextNode('月周线60分钟 · 午间资金'));
+        button.className='wx-table-action wx-hourly-launch';button.setAttribute('aria-expanded','false');
+        host.parentNode.insertBefore(button,host.nextSibling);
+        box=document.createElement('section');box.className='wx-hourly-panel';box.style.display='none';
+        button.parentNode.insertBefore(box,button.nextSibling);
+        button.onclick=function(){open=!open;box.style.display=open?'block':'none';button.setAttribute('aria-expanded',String(open));render();};
+    }
+    function notify(data) {
+        var rows=data.visible_events || [], fresh=[], seen={}, i,r,at,observed,now=new Date().getTime();
+        try {seen=JSON.parse(localStorage.getItem('waxwing-month-week-m60-seen-v1') || '{}');} catch(e){return;}
+        for(i=0;i<rows.length;i++) {
+            r=rows[i];at=millis(r.confirmed_at);observed=millis(r.observed_at);
+            if(r.origin==='实时观察' && r.confirmed_at.slice(0,10)===today() && now>=at && now-at<=2700000 && observed>=at && observed<=now && !seen[r.id])fresh.push(r);
+        }
+        if(!fresh.length)return;
+        var names=[];for(i=0;i<fresh.length;i++)names.push(fresh[i].name+' '+fresh[i].code);
+        // Permission follows the site's existing browser notification opt-in.
+        var noticeEnabled = false;
+        try { noticeEnabled = location.hostname.toLowerCase()==='waxwingin.github.io' ?
+            (typeof d2NotificationEnabled === 'function' && d2NotificationEnabled()) :
+            localStorage.getItem('waxwing_private_notice_enabled')==='1'; } catch(e){}
+        if(window.Notification && Notification.permission==='granted' && noticeEnabled) {
+            try {new Notification('WaXwing · 月周线60分钟底背离',{body:names.join('、'),tag:'waxwing-month-week-m60'});}catch(e){}
+        }
+        button.style.background='#fff4da';button.title='新增：'+names.join('、');
+        for(i=0;i<fresh.length;i++)seen[fresh[i].id]=true;
+        try{localStorage.setItem('waxwing-month-week-m60-seen-v1',JSON.stringify(seen));}catch(e){}
+    }
+    window.waxwingHourlyUpdate=function(data){
+        if(!data || data.schema!=='month-week-hourly-observation-v1')return;
+        if(payload && millis(data.generated_at)<millis(payload.generated_at))return;
+        payload=data;mount();render();if(button)notify(data);
+    };
+    function refresh(){
+        mount();
+        if(location.hostname.toLowerCase()==='waxwingin.github.io')return;
+        var xhr=new XMLHttpRequest();xhr.open('GET','/api/hourly-observations?t='+new Date().getTime(),true);
+        xhr.onreadystatechange=function(){if(xhr.readyState===4 && xhr.status===200){try{window.waxwingHourlyUpdate(JSON.parse(xhr.responseText));}catch(e){}}};xhr.send(null);
+    }
+    refresh();setInterval(refresh,30000);
+}());
 </script></body></html>
