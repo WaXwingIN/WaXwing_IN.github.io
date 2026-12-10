@@ -6560,6 +6560,76 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, false);
     else start();
 })();
+</script><script data-waxwing-hourly="1">/* ES5: published observations only; never initiates scans or SSH. */
+(function () {
+    'use strict';
+    if (window.__waxwingHourlyClient) return;
+    window.__waxwingHourlyClient = true;
+    var payload = null, box = null, button = null, open = false;
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+    function today() { return new Date(new Date().getTime() + 28800000).toISOString().slice(0,10); }
+    function millis(s) { return Date.parse(String(s || '').replace(' ', 'T') + (/Z|[+]\d\d:\d\d$/.test(s || '') ? '' : '+08:00')); }
+    function sources(row) { var a = [], k; for (k in row.sources) if (Object.prototype.hasOwnProperty.call(row.sources,k)) a.push(k); return a.join('＋'); }
+    function render() {
+        if (!box || !open) return;
+        var data = payload || {}, rows = data.visible_events || [], noon = data.noon || {}, i, r;
+        var html = '<h2 style="margin:0 0 8px;color:#203247">月周线60分钟观察</h2><p>月线历史正式提醒＋周线最近3交易日正式提醒。历史入选不代表当前高周期背离仍有效；60分钟已收盘底背离仅作观察。</p>';
+        html += '<p style="color:#63758a">检查时点：' + esc(data.cutoff || '尚未检查') + ' · 核验 ' + esc(data.verified == null ? '--' : data.verified) + '/' + esc(data.pool_count == null ? '--' : data.pool_count) + '只</p>';
+        html += '<table style="width:100%;border-collapse:collapse"><thead><tr><th>股票</th><th>来源</th><th>60分钟确认</th><th>记录</th></tr></thead><tbody>';
+        rows = rows.slice(0).sort(function(a,b){return a.confirmed_at < b.confirmed_at ? 1 : a.confirmed_at > b.confirmed_at ? -1 : 0;});
+        for (i=0;i<rows.length;i++) { r=rows[i]; html += '<tr><td>'+esc(r.name)+' '+esc(r.code)+'</td><td>'+esc(sources(r))+'</td><td>'+esc(r.confirmed_at)+'</td><td>'+esc(r.origin)+'</td></tr>'; }
+        if (!rows.length) html += '<tr><td colspan="4">暂无已核验记录</td></tr>';
+        html += '</tbody></table>';
+        if ((data.unknown || []).length) html += '<p>待核验 '+data.unknown.length+'只，本轮不生成提示。</p>';
+        html += '<h3>午间资金流入排序</h3><p style="color:#63758a">'+esc(noon.cutoff || '尚无午间快照')+' · 覆盖 '+esc(noon.covered == null ? '--' : noon.covered)+'/'+esc(noon.requested == null ? '--' : noon.requested)+'只 · 取数 '+esc(noon.observed_at || '--')+'</p>';
+        html += '<p>按11:30主力净流入额从多到少；供应商资金分类，缺失不作0。</p><table style="width:100%;border-collapse:collapse"><thead><tr><th>排名</th><th>股票</th><th>主力净流入（万元）</th></tr></thead><tbody>';
+        rows = noon.rows || [];
+        for (i=0;i<rows.length;i++) { r=rows[i]; html += '<tr><td>'+esc(r.rank)+'</td><td>'+esc(r.name)+' '+esc(r.code)+'</td><td style="color:'+(r.main_net_inflow>=0?'#c23934':'#18835a')+'">'+esc((r.main_net_inflow/10000).toFixed(2))+'</td></tr>'; }
+        if (!rows.length) html += '<tr><td colspan="3">暂无可核验的午间排名</td></tr>';
+        box.innerHTML=html+'</tbody></table>';
+    }
+    function mount() {
+        if (button || !document.body) return;
+        var host=document.getElementById('meta');
+        if (!host) return;
+        button=document.createElement('button'); button.type='button';button.appendChild(document.createTextNode('月周线60分钟 · 午间资金'));
+        button.style.cssText='margin:8px 8px 8px 0;padding:8px 12px;border:1px solid #d6e0eb;border-radius:6px;background:white;color:#203247;cursor:pointer';
+        host.parentNode.insertBefore(button,host.nextSibling);
+        box=document.createElement('section');box.style.cssText='display:none;background:#fff;border:1px solid #d6e0eb;border-radius:8px;padding:16px;margin:8px 0 16px;max-height:70vh;overflow:auto;color:#203247;font-size:14px;line-height:1.7';
+        button.parentNode.insertBefore(box,button.nextSibling);
+        button.onclick=function(){open=!open;box.style.display=open?'block':'none';render();};
+    }
+    function notify(data) {
+        var rows=data.visible_events || [], fresh=[], seen={}, i,r,at,observed,now=new Date().getTime();
+        try {seen=JSON.parse(localStorage.getItem('waxwing-month-week-m60-seen-v1') || '{}');} catch(e){return;}
+        for(i=0;i<rows.length;i++) {
+            r=rows[i];at=millis(r.confirmed_at);observed=millis(r.observed_at);
+            if(r.origin==='实时观察' && r.confirmed_at.slice(0,10)===today() && now>=at && now-at<=2700000 && observed>=at && observed<=now && !seen[r.id])fresh.push(r);
+        }
+        if(!fresh.length)return;
+        var names=[];for(i=0;i<fresh.length;i++)names.push(fresh[i].name+' '+fresh[i].code);
+        // Permission follows the site's existing browser notification opt-in.
+        if(window.Notification && Notification.permission==='granted' &&
+                (typeof d2NotificationEnabled !== 'function' || d2NotificationEnabled())) {
+            try {new Notification('WaXwing · 月周线60分钟底背离',{body:names.join('、'),tag:'waxwing-month-week-m60'});}catch(e){}
+        }
+        button.style.background='#fff4da';button.title='新增：'+names.join('、');
+        for(i=0;i<fresh.length;i++)seen[fresh[i].id]=true;
+        try{localStorage.setItem('waxwing-month-week-m60-seen-v1',JSON.stringify(seen));}catch(e){}
+    }
+    window.waxwingHourlyUpdate=function(data){
+        if(!data || data.schema!=='month-week-hourly-observation-v1')return;
+        if(payload && millis(data.generated_at)<millis(payload.generated_at))return;
+        payload=data;mount();render();if(button)notify(data);
+    };
+    function refresh(){
+        mount();
+        if(location.hostname.toLowerCase()==='waxwingin.github.io')return;
+        var xhr=new XMLHttpRequest();xhr.open('GET','/api/hourly-observations?t='+new Date().getTime(),true);
+        xhr.onreadystatechange=function(){if(xhr.readyState===4 && xhr.status===200){try{window.waxwingHourlyUpdate(JSON.parse(xhr.responseText));}catch(e){}}};xhr.send(null);
+    }
+    refresh();setInterval(refresh,30000);
+}());
 </script><script data-waxwing-signal-feed="1">/* Public observed reminders, independent of full Pages builds. No account writes. */
 (function () {
     'use strict';
@@ -6617,6 +6687,7 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
                 {cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(10000)});
             if (!response.ok) throw new Error('提醒数据暂不可用');
             const checked = await verified(await response.json());
+            if (checked.payload.hourly_observation && typeof window.waxwingHourlyUpdate === 'function') window.waxwingHourlyUpdate(checked.payload.hourly_observation);
             const snapshot = {payload: checked.payload, rows: checked.payload.rows, offline: false};
             const scan = d2NotificationTime(checked.payload.generated_at), now = Date.now();
             if (!Number.isFinite(scan) || scan > now || checked.payload.daily_date !== new Date(now + 8 * 3600000).toISOString().slice(0, 10)) return;
