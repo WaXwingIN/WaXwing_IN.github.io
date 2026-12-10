@@ -59,10 +59,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
-      - name: Enable the custom Pages build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api --method PUT repos/${{ github.repository }}/pages -f build_type=workflow
       - uses: actions/configure-pages@v5
       - name: Build hosting bundle without removing repository data
         run: python3 public_pages_bundle.py --output _site
