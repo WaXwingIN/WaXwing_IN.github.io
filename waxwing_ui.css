@@ -1,4 +1,35 @@
 /* Shared WaXwing typography, header rhythm and control sizing. */
+/* Hourly observations: stacked cards remain readable in browsers without grid. */
+.wx-hourly-panel{box-sizing:border-box;margin:16px 0 24px;min-width:0;color:#203247;font:14px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+.wx-hourly-launch{box-sizing:border-box;height:36px;min-height:36px;margin:0 8px 12px 0;padding:7px 12px;border:1px solid #dce5ee;border-radius:7px;background:#fff;color:#2563eb;font-family:inherit;font-size:14px;line-height:20px;cursor:pointer}
+.wx-hourly-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 4px}
+.wx-hourly-panel .wx-hourly-head h2{margin:0;font-size:19px;font-weight:600;line-height:1.5}
+.wx-hourly-panel .wx-hourly-meta{margin:0 0 14px;color:#64758a;font-size:12px;line-height:1.7}
+.wx-hourly-panel .wx-hourly-text-button{padding:0;min-height:28px;border:0;background:transparent;color:#2563eb;font-family:inherit;font-size:12px;line-height:1.7;white-space:nowrap;cursor:pointer}
+.wx-hourly-rules{margin:0 0 14px;padding:12px 14px;border-radius:7px;background:#eaf0f7;color:#64758a;font-size:12px}
+.wx-hourly-signals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.wx-hourly-signal{box-sizing:border-box;min-width:0;padding:16px;margin:0 0 12px;background:#fff;border:1px solid #dce5ee;border-radius:9px}
+.wx-hourly-signal-top,.wx-hourly-signal-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.wx-hourly-panel .wx-hourly-name{display:block;color:#203247;font-size:15px;font-weight:600;line-height:1.5}
+.wx-hourly-code{display:block;margin-top:2px;color:#64758a;font-size:12px;letter-spacing:.4px;line-height:1.5}
+.wx-hourly-origin{flex-shrink:0;padding:3px 8px;border-radius:5px;background:#f0f3f7;color:#64758a;font-size:12px;white-space:nowrap}
+.wx-hourly-origin.is-live{color:#17645e;background:#e7f2ee}
+.wx-hourly-signal-foot{margin-top:14px;padding-top:10px;border-top:1px solid #edf1f6;color:#64758a;font-size:12px;line-height:1.7}
+.wx-hourly-signal-foot time{color:#203247;white-space:nowrap}
+.wx-hourly-funds{margin-top:26px;padding:18px 20px;background:#fff;border:1px solid #dce5ee;border-radius:9px}
+.wx-hourly-unit{color:#64758a;font-size:12px;white-space:nowrap}
+.wx-hourly-panel .wx-hourly-rank-list{margin:0;padding:0;list-style:none}
+.wx-hourly-rank-list li{display:flex;align-items:center;gap:12px;margin:0;padding:12px 0;border-top:1px solid #edf1f6}
+.wx-hourly-rank{width:24px;flex:0 0 24px;color:#8b99aa;font-size:13px;text-align:center}
+.wx-hourly-rank.is-top{color:#2563eb;font-weight:600}
+.wx-hourly-rank-stock{flex:1;min-width:0}
+.wx-hourly-panel .wx-hourly-amount{flex-shrink:0;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wx-hourly-amount.is-positive{color:#c23934}.wx-hourly-amount.is-negative{color:#18835a}
+.wx-hourly-panel .wx-hourly-footnote{margin:12px 0 0;color:#64758a;font-size:12px}
+.wx-hourly-panel .wx-hourly-empty{margin:0;padding:22px 14px;border:1px dashed #dce5ee;border-radius:7px;color:#64758a;text-align:center;font-size:13px}
+.wx-hourly-panel .wx-hourly-more{display:block;width:100%;margin:8px 0 0;padding:8px;border:0;border-radius:6px;background:#f3f6fa;color:#2563eb;cursor:pointer}
+@media(max-width:700px){.wx-hourly-signals{grid-template-columns:minmax(0,1fr)}.wx-hourly-funds{padding:16px}.wx-hourly-signal{padding:14px}.wx-hourly-panel .wx-hourly-head h2{font-size:18px}}
+/* End hourly observations. */
 :root{
  --wx-font:system-ui,"Microsoft YaHei",sans-serif;
  --wx-bg:#f3f6fa;--wx-ink:#203247;--wx-muted:#64758a;

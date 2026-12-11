@@ -16,7 +16,69 @@ body{font-family:"Microsoft YaHei",sans-serif;background:#f6f8fb;color:#172033;m
 .review-date-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}.review-date-tabs button{display:flex;gap:7px;align-items:center;padding:9px 13px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#475569;font:inherit;cursor:pointer}.review-date-tabs button[aria-selected="true"]{border-color:#2563eb;background:#eff6ff;color:#1d4ed8;box-shadow:inset 0 0 0 1px #2563eb}.session-title{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:13px 0}.active-session{padding:0 12px 12px}@media(max-width:640px){.review-date-tabs button{flex:1 1 100%;justify-content:space-between}}
 .daily-ui-booting #content{min-height:320px}#ruleGate{display:none!important}.daily-loading{display:flex;align-items:center;gap:12px;min-height:100px;padding:20px;color:#64748b;background:#fff;border:1px solid #dce3ec;border-radius:10px;margin:16px 0;box-sizing:border-box}.daily-loading-spinner{display:inline-block;width:22px;height:22px;flex-shrink:0;border:3px solid #dbeafe;border-top-color:#2563eb;border-radius:50%;animation:daily-loading-spin .8s linear infinite}@keyframes daily-loading-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.daily-loading-spinner{animation:none}}</style><script data-browser-compat>
 (function(){try{new Function('var x={};return x?.a??0;');new Function('return async function(){};');if(!window.Promise||!Promise.any||!window.AbortController||!window.fetch||!window.Element||!Element.prototype.replaceChildren)throw new Error('legacy');}catch(e){if(location.protocol!=='file:')location.replace('compat.html'+location.search+location.hash);}})();
-</script><style id="waxwingMarketPageStyle">/* Shared WaXwing typography, header rhythm and control sizing. */
+</script><style id="waxwingHourlyStyle">/* Shared WaXwing typography, header rhythm and control sizing. */
+/* Hourly observations: stacked cards remain readable in browsers without grid. */
+.wx-hourly-panel{box-sizing:border-box;margin:16px 0 24px;min-width:0;color:#203247;font:14px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+.wx-hourly-launch{box-sizing:border-box;height:36px;min-height:36px;margin:0 8px 12px 0;padding:7px 12px;border:1px solid #dce5ee;border-radius:7px;background:#fff;color:#2563eb;font-family:inherit;font-size:14px;line-height:20px;cursor:pointer}
+.wx-hourly-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 4px}
+.wx-hourly-panel .wx-hourly-head h2{margin:0;font-size:19px;font-weight:600;line-height:1.5}
+.wx-hourly-panel .wx-hourly-meta{margin:0 0 14px;color:#64758a;font-size:12px;line-height:1.7}
+.wx-hourly-panel .wx-hourly-text-button{padding:0;min-height:28px;border:0;background:transparent;color:#2563eb;font-family:inherit;font-size:12px;line-height:1.7;white-space:nowrap;cursor:pointer}
+.wx-hourly-rules{margin:0 0 14px;padding:12px 14px;border-radius:7px;background:#eaf0f7;color:#64758a;font-size:12px}
+.wx-hourly-signals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.wx-hourly-signal{box-sizing:border-box;min-width:0;padding:16px;margin:0 0 12px;background:#fff;border:1px solid #dce5ee;border-radius:9px}
+.wx-hourly-signal-top,.wx-hourly-signal-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.wx-hourly-panel .wx-hourly-name{display:block;color:#203247;font-size:15px;font-weight:600;line-height:1.5}
+.wx-hourly-code{display:block;margin-top:2px;color:#64758a;font-size:12px;letter-spacing:.4px;line-height:1.5}
+.wx-hourly-origin{flex-shrink:0;padding:3px 8px;border-radius:5px;background:#f0f3f7;color:#64758a;font-size:12px;white-space:nowrap}
+.wx-hourly-origin.is-live{color:#17645e;background:#e7f2ee}
+.wx-hourly-signal-foot{margin-top:14px;padding-top:10px;border-top:1px solid #edf1f6;color:#64758a;font-size:12px;line-height:1.7}
+.wx-hourly-signal-foot time{color:#203247;white-space:nowrap}
+.wx-hourly-funds{margin-top:26px;padding:18px 20px;background:#fff;border:1px solid #dce5ee;border-radius:9px}
+.wx-hourly-unit{color:#64758a;font-size:12px;white-space:nowrap}
+.wx-hourly-panel .wx-hourly-rank-list{margin:0;padding:0;list-style:none}
+.wx-hourly-rank-list li{display:flex;align-items:center;gap:12px;margin:0;padding:12px 0;border-top:1px solid #edf1f6}
+.wx-hourly-rank{width:24px;flex:0 0 24px;color:#8b99aa;font-size:13px;text-align:center}
+.wx-hourly-rank.is-top{color:#2563eb;font-weight:600}
+.wx-hourly-rank-stock{flex:1;min-width:0}
+.wx-hourly-panel .wx-hourly-amount{flex-shrink:0;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wx-hourly-amount.is-positive{color:#c23934}.wx-hourly-amount.is-negative{color:#18835a}
+.wx-hourly-panel .wx-hourly-footnote{margin:12px 0 0;color:#64758a;font-size:12px}
+.wx-hourly-panel .wx-hourly-empty{margin:0;padding:22px 14px;border:1px dashed #dce5ee;border-radius:7px;color:#64758a;text-align:center;font-size:13px}
+.wx-hourly-panel .wx-hourly-more{display:block;width:100%;margin:8px 0 0;padding:8px;border:0;border-radius:6px;background:#f3f6fa;color:#2563eb;cursor:pointer}
+@media(max-width:700px){.wx-hourly-signals{grid-template-columns:minmax(0,1fr)}.wx-hourly-funds{padding:16px}.wx-hourly-signal{padding:14px}.wx-hourly-panel .wx-hourly-head h2{font-size:18px}}
+</style><style id="waxwingMarketPageStyle">/* Shared WaXwing typography, header rhythm and control sizing. */
+/* Hourly observations: stacked cards remain readable in browsers without grid. */
+.wx-hourly-panel{box-sizing:border-box;margin:16px 0 24px;min-width:0;color:#203247;font:14px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+.wx-hourly-launch{box-sizing:border-box;height:36px;min-height:36px;margin:0 8px 12px 0;padding:7px 12px;border:1px solid #dce5ee;border-radius:7px;background:#fff;color:#2563eb;font-family:inherit;font-size:14px;line-height:20px;cursor:pointer}
+.wx-hourly-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 4px}
+.wx-hourly-panel .wx-hourly-head h2{margin:0;font-size:19px;font-weight:600;line-height:1.5}
+.wx-hourly-panel .wx-hourly-meta{margin:0 0 14px;color:#64758a;font-size:12px;line-height:1.7}
+.wx-hourly-panel .wx-hourly-text-button{padding:0;min-height:28px;border:0;background:transparent;color:#2563eb;font-family:inherit;font-size:12px;line-height:1.7;white-space:nowrap;cursor:pointer}
+.wx-hourly-rules{margin:0 0 14px;padding:12px 14px;border-radius:7px;background:#eaf0f7;color:#64758a;font-size:12px}
+.wx-hourly-signals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.wx-hourly-signal{box-sizing:border-box;min-width:0;padding:16px;margin:0 0 12px;background:#fff;border:1px solid #dce5ee;border-radius:9px}
+.wx-hourly-signal-top,.wx-hourly-signal-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.wx-hourly-panel .wx-hourly-name{display:block;color:#203247;font-size:15px;font-weight:600;line-height:1.5}
+.wx-hourly-code{display:block;margin-top:2px;color:#64758a;font-size:12px;letter-spacing:.4px;line-height:1.5}
+.wx-hourly-origin{flex-shrink:0;padding:3px 8px;border-radius:5px;background:#f0f3f7;color:#64758a;font-size:12px;white-space:nowrap}
+.wx-hourly-origin.is-live{color:#17645e;background:#e7f2ee}
+.wx-hourly-signal-foot{margin-top:14px;padding-top:10px;border-top:1px solid #edf1f6;color:#64758a;font-size:12px;line-height:1.7}
+.wx-hourly-signal-foot time{color:#203247;white-space:nowrap}
+.wx-hourly-funds{margin-top:26px;padding:18px 20px;background:#fff;border:1px solid #dce5ee;border-radius:9px}
+.wx-hourly-unit{color:#64758a;font-size:12px;white-space:nowrap}
+.wx-hourly-panel .wx-hourly-rank-list{margin:0;padding:0;list-style:none}
+.wx-hourly-rank-list li{display:flex;align-items:center;gap:12px;margin:0;padding:12px 0;border-top:1px solid #edf1f6}
+.wx-hourly-rank{width:24px;flex:0 0 24px;color:#8b99aa;font-size:13px;text-align:center}
+.wx-hourly-rank.is-top{color:#2563eb;font-weight:600}
+.wx-hourly-rank-stock{flex:1;min-width:0}
+.wx-hourly-panel .wx-hourly-amount{flex-shrink:0;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wx-hourly-amount.is-positive{color:#c23934}.wx-hourly-amount.is-negative{color:#18835a}
+.wx-hourly-panel .wx-hourly-footnote{margin:12px 0 0;color:#64758a;font-size:12px}
+.wx-hourly-panel .wx-hourly-empty{margin:0;padding:22px 14px;border:1px dashed #dce5ee;border-radius:7px;color:#64758a;text-align:center;font-size:13px}
+.wx-hourly-panel .wx-hourly-more{display:block;width:100%;margin:8px 0 0;padding:8px;border:0;border-radius:6px;background:#f3f6fa;color:#2563eb;cursor:pointer}
+@media(max-width:700px){.wx-hourly-signals{grid-template-columns:minmax(0,1fr)}.wx-hourly-funds{padding:16px}.wx-hourly-signal{padding:14px}.wx-hourly-panel .wx-hourly-head h2{font-size:18px}}
+/* End hourly observations. */
 :root{
  --wx-font:system-ui,"Microsoft YaHei",sans-serif;
  --wx-bg:#f3f6fa;--wx-ink:#203247;--wx-muted:#64758a;
@@ -153,37 +215,6 @@ dialog[data-d2-bottom-dialog] .wx-reminder-details summary{color:var(--wx-blue);
  body.waxwing-ui .second-buy-bottom-card .d2-condition-table td:last-child{grid-column:1/-1;padding-top:0!important}
 }
 body.waxwing-ui .d2-bottom-reminders{margin-top:4px;color:#64758a;font-size:12px}body.waxwing-ui .d2-bottom-reminders summary{cursor:pointer;color:#2563eb}body.waxwing-ui .d2-bottom-reminders ul{margin:6px 0;padding-left:16px}body.waxwing-ui .d2-bottom-reminders li{margin:6px 0}body.waxwing-ui .d2-bottom-reminders small{display:block}
-</style><style id="waxwingHourlyStyle">/* Shared WaXwing typography, header rhythm and control sizing. */
-/* Hourly observations: stacked cards remain readable in browsers without grid. */
-.wx-hourly-panel{box-sizing:border-box;margin:16px 0 24px;min-width:0;color:#203247;font:14px/1.7 system-ui,"Microsoft YaHei",sans-serif}
-.wx-hourly-launch{box-sizing:border-box;height:36px;min-height:36px;margin:0 8px 12px 0;padding:7px 12px;border:1px solid #dce5ee;border-radius:7px;background:#fff;color:#2563eb;font-family:inherit;font-size:14px;line-height:20px;cursor:pointer}
-.wx-hourly-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 4px}
-.wx-hourly-panel .wx-hourly-head h2{margin:0;font-size:19px;font-weight:600;line-height:1.5}
-.wx-hourly-panel .wx-hourly-meta{margin:0 0 14px;color:#64758a;font-size:12px;line-height:1.7}
-.wx-hourly-panel .wx-hourly-text-button{padding:0;min-height:28px;border:0;background:transparent;color:#2563eb;font-family:inherit;font-size:12px;line-height:1.7;white-space:nowrap;cursor:pointer}
-.wx-hourly-rules{margin:0 0 14px;padding:12px 14px;border-radius:7px;background:#eaf0f7;color:#64758a;font-size:12px}
-.wx-hourly-signals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
-.wx-hourly-signal{box-sizing:border-box;min-width:0;padding:16px;margin:0 0 12px;background:#fff;border:1px solid #dce5ee;border-radius:9px}
-.wx-hourly-signal-top,.wx-hourly-signal-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.wx-hourly-panel .wx-hourly-name{display:block;color:#203247;font-size:15px;font-weight:600;line-height:1.5}
-.wx-hourly-code{display:block;margin-top:2px;color:#64758a;font-size:12px;letter-spacing:.4px;line-height:1.5}
-.wx-hourly-origin{flex-shrink:0;padding:3px 8px;border-radius:5px;background:#f0f3f7;color:#64758a;font-size:12px;white-space:nowrap}
-.wx-hourly-origin.is-live{color:#17645e;background:#e7f2ee}
-.wx-hourly-signal-foot{margin-top:14px;padding-top:10px;border-top:1px solid #edf1f6;color:#64758a;font-size:12px;line-height:1.7}
-.wx-hourly-signal-foot time{color:#203247;white-space:nowrap}
-.wx-hourly-funds{margin-top:26px;padding:18px 20px;background:#fff;border:1px solid #dce5ee;border-radius:9px}
-.wx-hourly-unit{color:#64758a;font-size:12px;white-space:nowrap}
-.wx-hourly-panel .wx-hourly-rank-list{margin:0;padding:0;list-style:none}
-.wx-hourly-rank-list li{display:flex;align-items:center;gap:12px;margin:0;padding:12px 0;border-top:1px solid #edf1f6}
-.wx-hourly-rank{width:24px;flex:0 0 24px;color:#8b99aa;font-size:13px;text-align:center}
-.wx-hourly-rank.is-top{color:#2563eb;font-weight:600}
-.wx-hourly-rank-stock{flex:1;min-width:0}
-.wx-hourly-panel .wx-hourly-amount{flex-shrink:0;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.wx-hourly-amount.is-positive{color:#c23934}.wx-hourly-amount.is-negative{color:#18835a}
-.wx-hourly-panel .wx-hourly-footnote{margin:12px 0 0;color:#64758a;font-size:12px}
-.wx-hourly-panel .wx-hourly-empty{margin:0;padding:22px 14px;border:1px dashed #dce5ee;border-radius:7px;color:#64758a;text-align:center;font-size:13px}
-.wx-hourly-panel .wx-hourly-more{display:block;width:100%;margin:8px 0 0;padding:8px;border:0;border-radius:6px;background:#f3f6fa;color:#2563eb;cursor:pointer}
-@media(max-width:700px){.wx-hourly-signals{grid-template-columns:minmax(0,1fr)}.wx-hourly-funds{padding:16px}.wx-hourly-signal{padding:14px}.wx-hourly-panel .wx-hourly-head h2{font-size:18px}}
 </style></head><body class="daily-ui-booting waxwing-ui"><script>/* Shared ES5 controls for model, holding and history pages. */
 (function () {
     if (window.__waxwingStockCodeCopy) return;
