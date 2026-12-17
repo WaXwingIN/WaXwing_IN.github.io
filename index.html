@@ -580,8 +580,11 @@ const historicalBuyConditions=(()=>{
         const confirmationVersions=archivedVersions.length?archivedVersions:versions;
         const dailyMacdRed=model==='周线盘整背驰一买'&&confirmationVersions.includes('model-weekly-daily-macd-red-close-v1');
         const weeklyEither=model==='周线盘整背驰一买'&&confirmationVersions.includes('model-weekly-daily-bottom-or-macd-close-v1');
-        const weeklyModern=dailyMacdRed||weeklyEither;
-        const monthly=model==='月线盘整背驰一买'&&confirmationVersions.includes('monthly-consolidation-divergence-v1');
+        const weeklyDirect=confirmationVersions.includes('model-weekly-divergence-close-v1');
+        const monthlyDirect=confirmationVersions.includes('monthly-consolidation-divergence-v2');
+        const direct=weeklyDirect||monthlyDirect;
+        const weeklyModern=weeklyDirect||dailyMacdRed||weeklyEither;
+        const monthly=monthlyDirect||model==='月线盘整背驰一买'&&confirmationVersions.includes('monthly-consolidation-divergence-v1');
         const trendSequence=model==='日线趋势一买'&&(confirmationVersions.includes('model-trend-double-sequence-daily-bottom-close-v1')||saved.rule_version==='daily-trend-double-sequence-v3');
         const daily=weeklyModern||trendSequence||confirmationVersions.includes('model-daily-bottom-close-v1');
         const macd=['日线MACD底背离选股法','60分钟MACD底背离选股法'].includes(model);
@@ -593,10 +596,11 @@ const historicalBuyConditions=(()=>{
         const row=(label,result)=>rows.push(`<tr><th scope="row">${esc(label)}</th><td>${result}</td></tr>`);
         if(macd){
             const isDaily=model==='日线MACD底背离选股法';
-            const fullDaily=isDaily&&(event.rule_version==='daily-full-cycle-dif-dea-bottom-v3'||saved.rule_version==='daily-full-cycle-dif-dea-bottom-v3');
+            const directMacd=confirmationVersions.some(v=>['daily-full-cycle-dif-dea-bottom-v4','daily-strict-down-bi-m60-dif-dea-bottom-v6'].includes(v));
+            const fullDaily=isDaily&&(directMacd||event.rule_version==='daily-full-cycle-dif-dea-bottom-v3'||saved.rule_version==='daily-full-cycle-dif-dea-bottom-v3');
             const stroke=saved[isDaily?'weekly_stroke':'daily_stroke']||{},signal=saved[isDaily?'daily':'m60']||evidence;
             const a=signal.first||{},b=signal.second||{},bottom=signal.bottom||{};
-            row('模型入选条件',fullDaily?'日线DIF、DEA在零轴下呈相邻绿→红→绿；价格严格跌破完整前绿段及同轮负轴前低，完整前后绿段DIF、DEA最低值均不创新低（允许相等）；日线底分型右侧日K收盘确认':isDaily?'最近30个交易周内严格周线顶分型，周线向下一笔未完成；其内日线绿→红→绿，两低点DIF及DEA均在零轴下，价格新低而两线最低值未创新低；日线底分型收盘确认':`最近50个交易日内严格日线顶分型，向下一笔未完成且下跌超过 ${number(event.threshold??20)} 个交易日；其内60分钟绿→红→绿，两低点DIF及DEA均在零轴下，价格新低而两线最低值未创新低；60分钟底分型收盘确认`);
+            row('模型入选条件',directMacd?(isDaily?'日线':'日线严格向下一笔内，60分钟')+'零轴下绿→红→绿，价格严格跌破同轮完整前低，DIF、DEA均不创新低':fullDaily?'日线DIF、DEA在零轴下呈相邻绿→红→绿；价格严格跌破完整前绿段及同轮负轴前低，完整前后绿段DIF、DEA最低值均不创新低（允许相等）；日线底分型右侧日K收盘确认':isDaily?'最近30个交易周内严格周线顶分型，周线向下一笔未完成；其内日线绿→红→绿，两低点DIF及DEA均在零轴下，价格新低而两线最低值未创新低；日线底分型收盘确认':`最近50个交易日内严格日线顶分型，向下一笔未完成且下跌超过 ${number(event.threshold??20)} 个交易日；其内60分钟绿→红→绿，两低点DIF及DEA均在零轴下，价格新低而两线最低值未创新低；60分钟底分型收盘确认`);
             if(fullDaily)row('同轮负轴参考起点',`${time(signal.reference_start_at)}；完整参考前低 ${number(a.price_low)}`);
             else row(isDaily?'周线下跌起点':'日线下跌起点',`${time(stroke.top?.date)}／${number(stroke.top?.price)}；顶分型右侧确认 ${time(stroke.top?.confirmed_at)}`);
             row('前段绿柱',`${time(a.start_at)} → ${time(a.end_at)}；低点 ${time(a.low_at)}／${number(a.price_low)}`);
@@ -604,12 +608,12 @@ const historicalBuyConditions=(()=>{
             row('中间红柱',`${number(signal.red_bar_count)} 根`);
             row('DIF／DEA未创新低',`DIF ${number(a.dif_min)} → ${number(b.dif_min)}；DEA ${number(a.dea_min)} → ${number(b.dea_min)}`);
             row('买入条件逐项核验',Object.entries(signal.checks||{}).map(([key,value])=>`${esc(({complete_reference:'完整参考段可核验',below_zero:'两低点DIF／DEA均在零轴下',green_red_green:'绿→红→绿',price_new_low:'价格创新低',dif_no_new_low:'DIF未创新低',dea_no_new_low:'DEA未创新低',bottom_fractal_confirmed:'底分型已确认'})[key]||key)}：${value===true?'满足':value===false?'不满足':'未留档'}`).join('<br>'));
-            row(isDaily?'日线底分型中心K':'60分钟底分型中心K',time(bottom.date||bottom.at));
-            row(isDaily?'日线底分型右侧收盘确认':'60分钟底分型右侧收盘确认',time(bottom.confirmed_at));
+            if(!directMacd)row(isDaily?'日线底分型中心K':'60分钟底分型中心K',time(bottom.date||bottom.at));
+            if(!directMacd)row(isDaily?'日线底分型右侧收盘确认':'60分钟底分型右侧收盘确认',time(bottom.confirmed_at));
             row('触发时间口径',esc(event.trigger_basis||'全部条件在该回放时点已通过；不冒充当时实际推送'));
             row('扫描发现时间',time(event.discovered_at));
         }else if(monthly||daily||(event.structure_snapshot&&descriptions[model]&&model!=='月线盘整背驰一买')){
-            row('模型入选条件',esc(trendSequence?'双线进入零轴下后先完整红→绿→红，再次双线新低后完整出现独立红→绿→红；末次转绿股价创同轮新低，两线不低于再次新低那轮，随后日线底分型收盘确认':weeklyModern?'周线零轴下相邻绿→红→绿；价格严格跌破完整前绿段及同轮负轴前低，完整前后绿段DIF、DEA各自最低值均不创新低；'+(weeklyEither?'已收盘日线缠论底分型或MACD红柱，任一确认即可':'已收盘日线MACD红柱确认'):descriptions[model]||model));
+            row('模型入选条件',esc(direct?(weeklyDirect?'周线零轴下绿→红→绿，价格严格跌破同轮完整前低，DIF、DEA均不创新低':descriptions[model].split('；月线新低日')[0]):trendSequence?'双线进入零轴下后先完整红→绿→红，再次双线新低后完整出现独立红→绿→红；末次转绿股价创同轮新低，两线不低于再次新低那轮，随后日线底分型收盘确认':weeklyModern?'周线零轴下相邻绿→红→绿；价格严格跌破完整前绿段及同轮负轴前低，完整前后绿段DIF、DEA各自最低值均不创新低；'+(weeklyEither?'已收盘日线缠论底分型或MACD红柱，任一确认即可':'已收盘日线MACD红柱确认'):descriptions[model]||model));
             const structureAt=event.structure_available_at||evidence['结构首次可见时间']||saved['结构首次可见时间']||buy['结构首次可见时间'];
             row('结构入选时间',structureAt?time(structureAt):`首次满足时点未留档${trigger?`；本条使用截至 ${time(trigger)} 的历史结构快照`:''}`);
             if(model==='周线类二买'){
@@ -662,6 +666,8 @@ const historicalBuyConditions=(()=>{
                 const confirmation=event.daily_macd_confirmation||buy['日线MACD确认']||saved.daily_macd_confirmation||{};
                 row('日线MACD红柱收盘确认',time(confirmation.confirmed_at||buy['提醒确认时间']));
                 row('已收盘日线MACD',`DIF ${number(confirmation.dif)}；DEA ${number(confirmation.dea)}；MACD ${number(confirmation.macd)}`);
+            }else if(direct){
+                row('扫描发现时间',time(event.discovered_at||buy['扫描发现时间']));
             }else if(daily||monthly){
                 row('日线底分型中心K',time(fractal.fractal_date||bottom['发生时间']));
                 row('日线底分型右侧收盘确认',time(fractal.confirmed_at||bottom['确认时间']));
@@ -693,7 +699,7 @@ const historicalBuyConditions=(()=>{
         if(event.baseline_date||event.baseline_close!=null)row('收益基准',`${time(event.baseline_date)} 收盘 ${event.baseline_status?esc(event.baseline_status):number(event.baseline_close)}`);
         if(event.buy_effective_date)row('跟踪池买入生效日',time(event.buy_effective_date));
         row('记录来源',esc(origin||'来源未留档')+(replay?'；历史回放不代表当时实际推送':''));
-        return `<div class="historical-buy-condition" data-buy-event="${esc(event.event_id||'')}" data-buy-model="${esc(model)}" data-buy-rule="${trendSequence?'model-trend-double-sequence-daily-bottom-close-v1':weeklyEither?'model-weekly-daily-bottom-or-macd-close-v1':dailyMacdRed?'model-weekly-daily-macd-red-close-v1':monthly?'monthly-consolidation-divergence-v1':daily?'model-daily-bottom-close-v1':esc(versions.join('|'))}" data-buy-trigger="${esc(trigger)}"><div class="m30-condition-result ${passed?'is-triggered':'is-pending'}">${passed?'✅ 买入提醒 '+time(trigger):weeklyEither?'待日线底分型或MACD红柱收盘确认':dailyMacdRed?'待日线MACD红柱收盘确认':'待日线底分型收盘确认'}</div><small>${esc(weeklyEither?'周线完整底背离＋日线底分型或MACD红柱':dailyMacdRed?'周线完整底背离＋日线MACD红柱':daily||monthly?brief[model]||'模型入选＋日线底分型':'按原归档规则')}${monthly?'':` · ${replay?'历史回放':esc(origin||'依据见下方')}`}</small><details class="m30-condition-detail"${options.detailsOpen?' open':''}><summary>${monthly?'查看买入条件':'买入条件与时间点'}</summary><table class="reminder-condition-table"><thead><tr><th>买入条件／关键点</th><th>归档依据／时间</th></tr></thead><tbody>${rows.join('')}</tbody></table><small>结构关键K线日期、确认时间、买入提醒触发时间分别列示；提醒时间不是实际成交时间。</small></details></div>`;
+        return `<div class="historical-buy-condition" data-buy-event="${esc(event.event_id||'')}" data-buy-model="${esc(model)}" data-buy-rule="${direct?esc(confirmationVersions[0]):trendSequence?'model-trend-double-sequence-daily-bottom-close-v1':weeklyEither?'model-weekly-daily-bottom-or-macd-close-v1':dailyMacdRed?'model-weekly-daily-macd-red-close-v1':monthly?'monthly-consolidation-divergence-v1':daily?'model-daily-bottom-close-v1':esc(versions.join('|'))}" data-buy-trigger="${esc(trigger)}"><div class="m30-condition-result ${passed?'is-triggered':'is-pending'}">${passed?'✅ 买入提醒 '+time(trigger):direct?'待核验底背离':weeklyEither?'待日线底分型或MACD红柱收盘确认':dailyMacdRed?'待日线MACD红柱收盘确认':'待日线底分型收盘确认'}</div><small>${esc(direct?(weeklyDirect?'周线完整底背离':'月线完整底背离'):weeklyEither?'周线完整底背离＋日线底分型或MACD红柱':dailyMacdRed?'周线完整底背离＋日线MACD红柱':daily||monthly?brief[model]||'模型入选＋日线底分型':'按原归档规则')}${monthly?'':` · ${replay?'历史回放':esc(origin||'依据见下方')}`}</small><details class="m30-condition-detail"${options.detailsOpen?' open':''}><summary>${monthly?'查看买入条件':'买入条件与时间点'}</summary><table class="reminder-condition-table"><thead><tr><th>买入条件／关键点</th><th>归档依据／时间</th></tr></thead><tbody>${rows.join('')}</tbody></table><small>结构关键K线日期、确认时间、买入提醒触发时间分别列示；提醒时间不是实际成交时间。</small></details></div>`;
     }
     return {render};
 })();
@@ -783,7 +789,7 @@ function integratedMacdPanel(tab,state){
     const allOption=`<option value="all"${selected==='all'?' selected':''}>全部历史 · ${reminderStockCount(filteredGroups.flatMap(group=>group.rows))}只</option>`;
     const dateOptions=reminderDateOptions(filteredGroups,{latestDate:latest,latestRows,latestValue:latest,selectedDate:selected});
     const controls=`<div class="daily-filters integrated-macd-filters"><label>提醒日期 <select data-integrated-macd-date>${allOption}${selected==='all'?dateOptions.replace(' selected',''):dateOptions}</select></label><label>股票检索 <input data-integrated-macd-query value="${safe(state.macdQuery||'')}" placeholder="代码或名称"></label></div>`;
-    const rule=tab==='daily_macd'?(snapshot.rules||'日线DIF、DEA在零轴下呈相邻绿→红→绿；价格严格跌破完整前绿段及同轮负轴前低，DIF、DEA各自最低值均不创新低；日线底分型右侧日K收盘确认。'):'日线严格向下一笔内，60分钟绿→红→绿；价格新低而DIF、DEA未创新低，60分钟底分型右侧K线收盘确认。';
+    const rule=tab==='daily_macd'?(snapshot.rules||'日线DIF、DEA在零轴下呈相邻绿→红→绿；价格严格跌破完整前绿段及同轮负轴前低，DIF、DEA各自最低值均不创新低。'):'日线严格向下一笔内，60分钟绿→红→绿；价格新低而DIF、DEA未创新低。';
     const historicalDates=groups.map(g=>g.date).sort(),range=historicalDates.length?`${formatDate(historicalDates[0])}—${formatDate(historicalDates.at(-1))}`:'尚无归档';
     const settledRows=rows.filter(event=>Object.values(event.outcomes||{}).some(value=>value?.status==='已结算'&&value.return_pct!=null)||event.strict_m30_top_divergence_exit?.status==='已触发'&&event.strict_m30_top_divergence_exit.return_pct!=null);
     const performance=settledRows.length?`<section class="short-cycle-outcomes">${integratedMacdSummary(rows,'当前筛选收益')}</section>`:'';
@@ -1737,10 +1743,10 @@ function renderDailyNavigation(id){
     const known=Boolean(dailyExtra.navigationSignals);
     const firstKeys=['weekly_consolidation_first','monthly_consolidation_first'];
     const navigation=[...firstKeys.map(key=>dailyModels.find(([name])=>name===key)),
-        ['confluence_reference','行业共振参考'],['daily_priority','每日优选'],
+        ['confluence_reference','行业共振参考'],
         ...dailyModels.filter(([key])=>!firstKeys.includes(key)&&!['holding_pool','legacy_history','stock_lookup'].includes(key))];
     dailyNav.innerHTML=navigation.map(([key,label])=>{
-        if(key==='confluence_reference'||key==='daily_priority'){
+        if(key==='confluence_reference'){
             return `<button type="button" id="daily-${key}" role="tab" data-daily="${key}" aria-controls="content" aria-selected="${key===id}" tabindex="${key===id?0:-1}">${label}</button>`;
         }
         const count=key==='holding_pool'?(dailyExtra.holdingPool?.positions?.length??null):
@@ -1906,19 +1912,15 @@ if(location.hash==='#stock-lookup')activeDaily='stock_lookup';
 if(location.hash==='#weekly-first-buy')activeDaily='weekly_first';
 if(location.hash==='#weekly-consolidation-first')activeDaily='weekly_consolidation_first';
 if(location.hash==='#monthly-consolidation-first')activeDaily='monthly_consolidation_first';
-if(['#daily-priority','#daily-priority-research'].includes(location.hash))activeDaily='daily_priority';
-const priorityReferenceRoute=/^#priority-reference\/(\d{4}-\d{2}-\d{2}|all)$/.exec(location.hash);
-if(priorityReferenceRoute)activeDaily='daily_priority';
+if(/^#(?:daily-priority(?:-research)?$|priority-reference\/)/.test(location.hash)){activeDaily='confluence_reference';history.replaceState(null,'','#industry-confluence-reference')}
 let initialD2RouteChecked=false;
 try{const initialUrl=new URL(location.href);if(initialUrl.searchParams.has('model')){initialUrl.searchParams.delete('model');history.replaceState(null,'',initialUrl)}}catch(_error){}
 const modelName=()=> '首踩10日线';
 const stateFor=id=>{if(!dailyState.has(id)){const second=id==='second',sortKey=second?'d2_distance':'rank',sortDirection=1,weekly=id==='weekly_first'||id==='weekly_consolidation_first';dailyState.set(id,{date:'latest',reference:id==='limit1'?'001299':'002155',sortKey,sortDirection,sortStack:[{key:sortKey,direction:sortDirection}],combineSort:false,expandAll:second,secondDetailCode:null,shortCycleFilter:weekly||id==='two_centers'?'appeared':'all',funnelLevel:id==='holding_pool'?'strong':'raw'})}return dailyState.get(id)};
-if(priorityReferenceRoute)Object.assign(stateFor('daily_priority'),{priorityArchive:true,date:priorityReferenceRoute[1]});
 if(location.hash==='#d2-ai'){activeDaily='d2_alert';stateFor('d2_alert').d2Section='ai'}
 if(location.hash==='#d2-ideal')stateFor('d2_alert').d2Section='ideal';
 if(location.hash==='#d2-bottom'){activeDaily='d2_alert';stateFor('d2_alert').d2Section='bottom'}
 if(location.hash==='#d2-second-bottom'){activeDaily='d2_alert';stateFor('d2_alert').d2Section='second-bottom'}
-if(location.hash==='#daily-priority-research')stateFor('daily_priority').date='all';
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const formatDate=value=>{const digits=String(value??'').replace(/\D/g,'');return digits.length>=8?`${digits.slice(0,4)}/${digits.slice(4,6)}/${digits.slice(6,8)}`:'--'};
 const formatDateTime=value=>{const text=String(value??''),date=formatDate(text),match=text.match(/(?:T|\s)(\d{2}:\d{2}:\d{2})/);return date==='--'?'--':date+(match?' '+match[1]:'')};
@@ -2051,15 +2053,15 @@ if(typeof ResizeObserver==='function')new ResizeObserver(syncDailyStickyOffset).
 else window.addEventListener('resize',syncDailyStickyOffset);
 requestAnimationFrame(syncDailyStickyOffset);
 function selectDaily(id){
+    if(id==='daily_priority')id='confluence_reference';
     activeDaily=id;
-    if(id==='daily_priority'){stateFor(id).priorityArchive=false;history.replaceState(null,'','#daily-priority')}
     const routes={confluence_reference:'industry-confluence-reference',d2_alert:'d2-alert',holding_pool:'holding-pool',stock_lookup:'stock-lookup',second:'class-ii',legacy_history:'legacy-model-history',daily_macd:'daily-macd',sixty_minute_macd:'sixty-minute-macd',weekly_first:'weekly-first-buy',weekly_consolidation_first:'weekly-consolidation-first',monthly_consolidation_first:'monthly-consolidation-first',two_centers:'daily-first-buy'};
     if(routes[id])history.replaceState(null,'','#'+routes[id]);
     showDailyLoading(id);ensureDailyData(id);document.getElementById('daily-'+id)?.focus()
 }
 function handleDailyNavigationClick(e){const b=e.target.closest('[data-daily]');if(b){if(b.dataset.daily==='confluence_reference')history.replaceState(null,'','#industry-confluence-reference');if(b.dataset.publicHoldingView)stateFor('holding_pool').publicHoldingView=b.dataset.publicHoldingView;selectDaily(b.dataset.daily)}}
 dailyNav.onclick=handleDailyNavigationClick;
-dailyNav.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=[['daily_priority','每日优选'],...dailyModels.filter(([key])=>!['holding_pool','legacy_history','stock_lookup'].includes(key))];let i=tabs.findIndex(x=>x[0]===activeDaily),n=tabs.length;i=e.key==='Home'?0:e.key==='End'?n-1:(i+(e.key==='ArrowRight'?1:-1)+n)%n;selectDaily(tabs[i][0])};
+dailyNav.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=Array.from(dailyNav.querySelectorAll('[data-daily]'),b=>b.dataset.daily);if(!tabs.length)return;let i=tabs.indexOf(activeDaily),n=tabs.length;i=e.key==='Home'?0:e.key==='End'?n-1:(i+(e.key==='ArrowRight'?1:-1)+n)%n;selectDaily(tabs[i])};
 function dailyChart(path=[],ref=[]){
     const values=[...path,...ref].filter(Number.isFinite);
     if(!values.length)return '';
@@ -3167,6 +3169,7 @@ function dailyClosePolicyActive(policy){
 }
 function weeklyConsolidationRule(version){
     return ({'weekly-consolidation-divergence-v5':'model-weekly-daily-macd-red-close-v1',
+        'weekly-consolidation-divergence-v7':'model-weekly-divergence-close-v1',
         'weekly-consolidation-divergence-v6':'model-weekly-daily-bottom-or-macd-close-v1'})[version]||'';
 }
 function weeklyShortCycleEvidence(modelName,code,start,end){
@@ -3175,7 +3178,7 @@ function weeklyShortCycleEvidence(modelName,code,start,end){
     if(modelName==='周线盘整背驰一买'&&weeklyRule){
         const evidence=close?.signals?.[`${modelName}|${String(code).padStart(6,'0')}`];
         if(dailyClosePolicyActive(close)&&close.daily_date===dailyExtra.weeklyConsolidationFirst.daily_date&&evidence?.['提醒']?.model_rule_version===weeklyVersion&&evidence?.['提醒']?.['规则版本']===weeklyRule)return evidence;
-        return {模型:modelName,代码:String(code).padStart(6,'0'),提醒:{规则版本:weeklyRule,model_rule_version:weeklyVersion,提醒条件满足:false,提醒状态:weeklyVersion==='weekly-consolidation-divergence-v6'?'待日线底分型或MACD红柱收盘确认':'待日线MACD红柱收盘确认'}};
+        return {模型:modelName,代码:String(code).padStart(6,'0'),提醒:{规则版本:weeklyRule,model_rule_version:weeklyVersion,提醒条件满足:false,提醒状态:weeklyVersion==='weekly-consolidation-divergence-v7'?'待核验周线底背离':weeklyVersion==='weekly-consolidation-divergence-v6'?'待日线底分型或MACD红柱收盘确认':'待日线MACD红柱收盘确认'}};
     }
     const selected=typeof stateFor==='function'?stateFor(activeDaily).weeklySignalDate||stateFor(activeDaily).signalDate||'latest':'latest';
     if(selected==='latest'&&['周线类二买','日线趋势一买'].includes(modelName)){
@@ -3227,10 +3230,10 @@ function weeklyFirstCandidateRows(model,state={}){
 }
 function shortCycleConditionState(evidence){
     const daily=evidence?.['提醒']||evidence?.['短周期提醒']||{};
-    if(['model-daily-bottom-close-v1','model-trend-double-sequence-daily-bottom-close-v1','model-weekly-daily-macd-red-close-v1','model-weekly-daily-bottom-or-macd-close-v1'].includes(daily['规则版本'])){
+    if(['model-daily-bottom-close-v1','model-trend-double-sequence-daily-bottom-close-v1','model-weekly-daily-macd-red-close-v1','model-weekly-daily-bottom-or-macd-close-v1','model-weekly-divergence-close-v1'].includes(daily['规则版本'])){
         const appeared=daily['提醒条件满足']===true,dailyMacdRed=daily['规则版本']==='model-weekly-daily-macd-red-close-v1',dailyEither=daily['规则版本']==='model-weekly-daily-bottom-or-macd-close-v1';
         const fractal=dailyMacdRed?{}:daily['触发底分型']||{};
-        return {dailyClose:true,dailyMacdRed,dailyEither,appeared,signal:daily,one:{},two:{},fractal,m30:'不适用',m60:'不适用',bottom:dailyMacdRed?'不适用':dailyEither?(fractal['确认时间']?'是':'否'):appeared?'是':'否'};
+        return {dailyClose:true,dailyMacdRed,dailyEither,appeared,signal:daily,one:{},two:{},fractal,m30:'不适用',m60:'不适用',bottom:dailyMacdRed||daily['规则版本']==='model-weekly-divergence-close-v1'?'不适用':dailyEither?(fractal['确认时间']?'是':'否'):appeared?'是':'否'};
     }
     const rawSignal=evidence?.['提醒']||evidence?.['短周期提醒']||{},rawOne=evidence?.['30分钟']||evidence?.['30分钟提醒']||{},rawTwo=evidence?.['60分钟']||evidence?.['60分钟提醒']||{};
     const structureDayRule='structure-divergence-fractal-date-order-v12';
@@ -3341,7 +3344,7 @@ function shortCycleDailyBottomState(modelName,code,date){
 }
 function shortCycleConditionCell(evidence,modelName,code,date){
     const signal=evidence?.['提醒']||evidence?.['短周期提醒']||{};
-    if(['model-daily-bottom-close-v1','model-trend-double-sequence-daily-bottom-close-v1','model-weekly-daily-macd-red-close-v1','model-weekly-daily-bottom-or-macd-close-v1'].includes(signal['规则版本'])){
+    if(['model-daily-bottom-close-v1','model-trend-double-sequence-daily-bottom-close-v1','model-weekly-daily-macd-red-close-v1','model-weekly-daily-bottom-or-macd-close-v1','model-weekly-divergence-close-v1'].includes(signal['规则版本'])){
         const event=(dailyExtra.shortCycleAlertRates?.events||[]).find(e=>e.model===modelName&&e.code===String(code).padStart(6,'0')&&e.triggered_at===signal['提醒确认时间']&&(signal['规则版本']==='model-daily-bottom-close-v1'||(e.rule_version?e.rule_version===signal['规则版本']:e.rule_versions?.includes(signal['规则版本']))))||{};
         const snapshot=signal['规则版本']==='model-trend-double-sequence-daily-bottom-close-v1'?(data.models?.['日线趋势一买']?.rows||[]).find(row=>String(row['代码']).padStart(6,'0')===String(code).padStart(6,'0'))||evidence:signal['规则版本']!=='model-daily-bottom-close-v1'?(dailyExtra.weeklyConsolidationFirst?.rows||[]).find(row=>String(row.code).padStart(6,'0')===String(code).padStart(6,'0'))||evidence:evidence;
         return `<td class="short-cycle-condition">${historicalBuyConditions.render(modelName,event,snapshot,signal)}</td>`;
@@ -3379,7 +3382,7 @@ function shortCycleConditionCell(evidence,modelName,code,date){
 }
 function weeklyShortCycleCell(modelName,code,start,end,date){return shortCycleConditionCell(weeklyShortCycleEvidence(modelName,code,start,end),modelName,code,date)}
 function shortCycleReminderView(signal={}){
-    if(['model-daily-bottom-close-v1','model-trend-double-sequence-daily-bottom-close-v1','model-weekly-daily-macd-red-close-v1','model-weekly-daily-bottom-or-macd-close-v1'].includes(signal['规则版本']))return {live:signal['提醒条件满足']===true,text:signal['状态']||(signal['规则版本']==='model-weekly-daily-bottom-or-macd-close-v1'?'待日线底分型或MACD红柱':signal['规则版本']==='model-weekly-daily-macd-red-close-v1'?'待日线MACD红柱':'待日线底分型'),fractal:signal['规则版本']==='model-weekly-daily-macd-red-close-v1'?{}:signal['触发底分型']||{}};
+    if(['model-daily-bottom-close-v1','model-trend-double-sequence-daily-bottom-close-v1','model-weekly-daily-macd-red-close-v1','model-weekly-daily-bottom-or-macd-close-v1','model-weekly-divergence-close-v1'].includes(signal['规则版本']))return {live:signal['提醒条件满足']===true,text:signal['状态']||(signal['规则版本']==='model-weekly-daily-bottom-or-macd-close-v1'?'待日线底分型或MACD红柱':signal['规则版本']==='model-weekly-daily-macd-red-close-v1'?'待日线MACD红柱':'待日线底分型'),fractal:signal['规则版本']==='model-weekly-daily-macd-red-close-v1'?{}:signal['触发底分型']||{}};
     const low=signal['低点2']||{},fractal=shortCycleMatchedFractal(signal);
     const validRule=['structure-divergence-fractal-date-order-v12','trend-repeat-price-dif-dea-then-m30-fractal-v2'].includes(signal['规则版本'])&&
         signal['提醒条件满足']===true&&low.time&&low.confirm_time&&fractal['发生时间']&&fractal['确认时间']&&
@@ -3417,7 +3420,7 @@ function shortCycleAlertEvent(modelName,row,evidence=row){
     const confirmed=signal['提醒确认时间']||fractal['确认时间']||'',occurred=fractal['发生时间']||confirmed;
     const code=String(row?.['代码']||row?.code||'').padStart(6,'0');
     const identity=[modelName,code,occurred,fractal['确认时间']||confirmed].join('|');
-    return (dailyExtra.shortCycleAlertRates?.events||[]).find(item=>item.event_id===identity||(['model-daily-bottom-close-v1','model-trend-double-sequence-daily-bottom-close-v1','model-weekly-daily-macd-red-close-v1','model-weekly-daily-bottom-or-macd-close-v1'].includes(signal['规则版本'])&&item.model===modelName&&item.code===code&&item.triggered_at===confirmed&&(signal['规则版本']==='model-daily-bottom-close-v1'||(item.rule_version?item.rule_version===signal['规则版本']:item.rule_versions?.includes(signal['规则版本'])))))||null;
+    return (dailyExtra.shortCycleAlertRates?.events||[]).find(item=>item.event_id===identity||(['model-daily-bottom-close-v1','model-trend-double-sequence-daily-bottom-close-v1','model-weekly-daily-macd-red-close-v1','model-weekly-daily-bottom-or-macd-close-v1','model-weekly-divergence-close-v1'].includes(signal['规则版本'])&&item.model===modelName&&item.code===code&&item.triggered_at===confirmed&&(signal['规则版本']==='model-daily-bottom-close-v1'||(item.rule_version?item.rule_version===signal['规则版本']:item.rule_versions?.includes(signal['规则版本'])))))||null;
 }
 function shortCycleTriggerTime(event,evidence){
     const signal=evidence?.['提醒']||evidence?.['短周期提醒']||{};
@@ -3546,7 +3549,7 @@ function shortCycleOutcomePanel(modelName,rows,keyOf,evidenceOf,selection={}){
         if(dailyRule){
             const unique=events=>[...new Map(events.map(e=>[e.event_id||`${e.model}|${e.code}|${e.triggered_at}`,e])).values()];
             const trendRules=['model-daily-bottom-close-v1','model-trend-double-sequence-daily-bottom-close-v1'];
-            const acceptedRules=modelName==='日线趋势一买'?(selection.events?trendRules:[typeof data!=='undefined'&&data.models?.[modelName]?.ranking_version==='daily-trend-double-sequence-v3'?trendRules[1]:trendRules[0]]):modelName==='周线盘整背驰一买'?(selection.events?['model-daily-bottom-close-v1','model-weekly-daily-macd-red-close-v1','model-weekly-daily-bottom-or-macd-close-v1']:[weeklyConsolidationRule(dailyExtra.weeklyConsolidationFirst?.version)||'model-weekly-daily-macd-red-close-v1']):['model-daily-bottom-close-v1'];
+            const acceptedRules=modelName==='日线趋势一买'?(selection.events?trendRules:[typeof data!=='undefined'&&data.models?.[modelName]?.ranking_version==='daily-trend-double-sequence-v3'?trendRules[1]:trendRules[0]]):modelName==='周线盘整背驰一买'?(selection.events?['model-daily-bottom-close-v1','model-weekly-daily-macd-red-close-v1','model-weekly-daily-bottom-or-macd-close-v1','model-weekly-divergence-close-v1']:[weeklyConsolidationRule(dailyExtra.weeklyConsolidationFirst?.version)||'model-weekly-daily-macd-red-close-v1']):['model-daily-bottom-close-v1'];
             const events=unique((selection.events||audited.events||[]).filter(e=>e.model===modelName&&(e.rule_version?acceptedRules.includes(e.rule_version):acceptedRules.some(rule=>e.rule_versions?.includes(rule)))));
             const dates=events.map(e=>e.triggered_at.slice(0,10)).sort(),range=dates.length?`${formatDate(dates[0])}—${formatDate(dates[dates.length-1])}`:'暂无历史';
             return `<section class="short-cycle-outcomes"><details class="reminder-history-audit" open><summary>收益统计 · ${events.length}次触发</summary>${summary(`统计区间 ${range}`,summarizeReminderEvents(events))}<p class="daily-note">T+N按提醒日收盘至第N个交易日收盘计算；未结算样本不计入上涨比例。</p></details></section>`;
@@ -3580,7 +3583,7 @@ function weeklyReminderHistory(modelName,state){
     const latestArchive=events.map(event=>shortCycleDate(event.triggered_at)).sort().reverse()[0]||'';
     const selected=!state.weeklySignalDate||state.weeklySignalDate==='latest'?(dataDate||dates[0]||''):state.weeklySignalDate==='all'?'all':shortCycleDate(state.weeklySignalDate);
     const current=Boolean(dataDate&&selected===dataDate);
-    const reminderLabel=date=>events.some(event=>shortCycleDate(event.triggered_at)===date&&['model-daily-bottom-close-v1','model-trend-double-sequence-daily-bottom-close-v1','model-weekly-daily-macd-red-close-v1','model-weekly-daily-bottom-or-macd-close-v1'].some(rule=>event.rule_version===rule||event.rule_versions?.includes(rule)))?'历史日线提醒':'历史分钟提醒';
+    const reminderLabel=date=>events.some(event=>shortCycleDate(event.triggered_at)===date&&['model-daily-bottom-close-v1','model-trend-double-sequence-daily-bottom-close-v1','model-weekly-daily-macd-red-close-v1','model-weekly-daily-bottom-or-macd-close-v1','model-weekly-divergence-close-v1'].some(rule=>event.rule_version===rule||event.rule_versions?.includes(rule)))?'历史日线提醒':'历史分钟提醒';
     // Keep the internal latest alias so current evidence and snapshot navigation use the same rules.
     state.weeklySignalDate=current?'latest':selected;
     const currentCandidates=modelName==='周线类二买'?weeklyFirstCandidateRows(model,state):(model.rows||[]).filter(row=>state.cMaxAge==null||state.cMaxAge==='all'||Number(row.c_age_weeks)<=Number(state.cMaxAge));
@@ -3598,7 +3601,7 @@ function weeklyReminderHistory(modelName,state){
     const rows=visible.map((event,index)=>`<tr><td>${index+1}</td><td><b>${safe(event.name||dailyExtra.stockNames?.[event.code]||'名称未归档')}</b><br>${safe(event.code)}</td><td class="short-cycle-condition">${historicalBuyConditions.render(modelName,event)}</td><td>${operationLatestReturnCell(modelName,event.code,event,true)}</td>${SHORT_CYCLE_HORIZONS.map(h=>`<td>${shortCycleFixedReturnCell(event,true,h)}</td>`).join('')}<td>${m30FirstSellConditionCell(event)}</td></tr>`).join('');
     const eitherHistory=visible.some(event=>event.rule_version?event.rule_version==='model-weekly-daily-bottom-or-macd-close-v1':event.rule_versions?.includes('model-weekly-daily-bottom-or-macd-close-v1'));
     const redHistory=visible.some(event=>event.rule_version?event.rule_version==='model-weekly-daily-macd-red-close-v1':event.rule_versions?.includes('model-weekly-daily-macd-red-close-v1'));
-    const selectionRule=modelName==='周线类二买'?'长期零轴下 → DIF上穿零轴、股价上穿MA55 → 首涨 → 第一次回抽 → 再扩张 → 第二次回抽；原模型入选＋日线底分型收盘确认后提醒。':eitherHistory?'周线完整底背离 → 已收盘日线缠论底分型或MACD红柱，任一确认即可；各条历史提醒仍按其冻结规则保留。':redHistory?'周线零轴下MACD绿→红→绿 → 价格严格跌破同轮完整前低、DIF与DEA均不创新低 → 已收盘日线MACD红柱确认；旧提醒按各条冻结规则保留。':'55周内严格周线顶分型 → 零轴下MACD绿→红→绿 → 价格创新低而DIF、DEA未创新低 → 日线底分型右侧日K收盘确认后提醒。';
+    const selectionRule=modelName==='周线类二买'?'长期零轴下 → DIF上穿零轴、股价上穿MA55 → 首涨 → 第一次回抽 → 再扩张 → 第二次回抽；原模型入选＋日线底分型收盘确认后提醒。':visible.some(e=>e.rule_version==='model-weekly-divergence-close-v1')?'周线零轴下MACD绿→红→绿，价格严格跌破同轮完整前低，DIF与DEA均不创新低。':eitherHistory?'周线完整底背离 → 已收盘日线缠论底分型或MACD红柱，任一确认即可；各条历史提醒仍按其冻结规则保留。':redHistory?'周线零轴下MACD绿→红→绿 → 价格严格跌破同轮完整前低、DIF与DEA均不创新低 → 已收盘日线MACD红柱确认；旧提醒按各条冻结规则保留。':'55周内严格周线顶分型 → 零轴下MACD绿→红→绿 → 价格创新低而DIF、DEA未创新低 → 日线底分型右侧日K收盘确认后提醒。';
     const selectedLabel=selected==='all'?'全部历史提醒':reminderLabel(selected),dateLabel=selected==='all'?'全部日期':formatDate(selected);
     return {controls,html:`<section><div class="two-center-hero"><h2>${safe(modelName)}</h2><p data-model-selection-rule>${selectionRule}</p><p class="daily-note">按数据日期展示${selectedLabel}，历史记录按当时归档条件保留，当前漏斗只筛选展示范围。回放记录不代表当时实际推送。</p></div>${controls}<p class="daily-note">${safe(dateLabel)} ${selectedLabel} ${reminderStockCount(visible)} 只；${selected==='all'?'按触发时间排序。':selectedLabel==='历史日线提醒'?(modelName==='周线盘整背驰一买'?'确认依据以各条冻结记录为准。':'模型入选＋日线底分型收盘确认。'):'该列表使用当时的分钟提醒规则。'}展示提醒依据及收益记录。</p>${performance}<div class="wrap"><table class="focus-table"><thead><tr><th>序号</th><th>股票／ETF</th><th>买入提醒</th><th>提醒后涨跌</th>${SHORT_CYCLE_HORIZONS.map(h=>`<th>T+${h}收益</th>`).join('')}<th>卖出提醒条件</th></tr></thead><tbody>${rows||'<tr><td colspan="8">当前筛选下暂无提醒。</td></tr>'}</tbody></table></div></section>`};
 }
@@ -3653,7 +3656,7 @@ function monthlyConfirmedReminderRows(model){
         if(!snapshot||snapshot.bottom_confirmed===false||snapshot.bottom_confirmed!==true&&!event?.triggered_at)return;
         const code=String(event?.code??snapshot.code??'').padStart(6,'0');
         if(!/^\d{6}$/.test(code))return;
-        const confirmed=String(event?.triggered_at||snapshot.daily_bottom_fractal?.confirmed_at||'');
+        const confirmed=String(event?.triggered_at||snapshot.divergence_at||snapshot.daily_bottom_fractal?.confirmed_at||'');
         const day=String(confirmed||event?.date||model.daily_date||'').slice(0,10);
         if(!day)return;
         const key=`${code}|${day}`,previous=byDay.get(key);
@@ -3663,7 +3666,7 @@ function monthlyConfirmedReminderRows(model){
         byDay.set(key,{...snapshot,code,name:event?.name||snapshot.name,confirmed_event:event,
             _monthlyConfirmedAt:confirmed,_monthlyReminderDate:day,_monthlyReminderKey:key});
     };
-    for(const row of model.rows||[])add(row);
+    for(const row of model.rows||[])if(!row.divergence_at)add(row);
     for(const event of model.events||[])add(event.structure_snapshot||event,event);
     return [...byDay.values()].sort((a,b)=>String(b._monthlyConfirmedAt).localeCompare(String(a._monthlyConfirmedAt)));
 }
@@ -3712,7 +3715,7 @@ function monthlyTrackingSummary(model,rows){
 function monthlyConsolidationFirstPanel(state){
     state.displayedAlertCount=0;
     const model=dailyExtra.monthlyConsolidationFirst;
-    if(!model||model.version!=='monthly-consolidation-divergence-v1')return '<p class="daily-error">月线盘整背驰数据尚未生成，请等待收盘扫描完成。</p>';
+    if(!model||!['monthly-consolidation-divergence-v1','monthly-consolidation-divergence-v2'].includes(model.version))return '<p class="daily-error">月线盘整背驰数据尚未生成，请等待收盘扫描完成。</p>';
     const allReminders=monthlyConfirmedReminderRows(model),latest=String(model.daily_date||allReminders[0]?._monthlyReminderDate||'').slice(0,10);
     const reminders=modelHistoryDisplayRows(allReminders,state,latest,row=>row._monthlyReminderDate);
     const requested=state.monthlySignalDate||'latest',selected=requested==='latest'?latest:requested;
@@ -3724,17 +3727,17 @@ function monthlyConsolidationFirstPanel(state){
     const body=rows.map((row,index)=>{
         const buy=historicalBuyConditions.render('月线盘整背驰一买',row.confirmed_event||{},row,
             {'规则版本':model.version,'提醒条件满足':true,'提醒确认时间':row._monthlyConfirmedAt});
-        return `<tr><td>${safe(row.rank??index+1)}</td><td><b>${safe(row.name)}</b><br>${safe(row.code)}</td><td class="short-cycle-condition">${buy}</td><td class="sell-condition-cell">${monthlySellConditionCell(row)}</td><td class="focus-reason"><b>价格创新低，DIF、DEA均不创新低</b><small>完整前低 ${safe(row.previous_price_low)} → 新低 ${safe(row.c?.price_low)}<br>DIF ${safe(row.a?.dif_min)} → ${safe(row.c?.dif_min)}<br>DEA ${safe(row.a?.dea_min)} → ${safe(row.c?.dea_min)}<br>月线新低日 ${safe(formatDate(row.daily_price_low_date||row.c?.low_date))}</small></td><td><span class="two-center-status">日线底分型已确认</span></td><td><button type="button" class="m30-detail-open" data-monthly-open="${safe(row.code)}" data-monthly-record="${safe(row._monthlyReminderKey)}">▶ 查看月线与背离依据</button></td>${monthlyTrackingCells(row)}</tr>`;
+        return `<tr><td>${safe(row.rank??index+1)}</td><td><b>${safe(row.name)}</b><br>${safe(row.code)}</td><td class="short-cycle-condition">${buy}</td><td class="sell-condition-cell">${monthlySellConditionCell(row)}</td><td class="focus-reason"><b>价格创新低，DIF、DEA均不创新低</b><small>完整前低 ${safe(row.previous_price_low)} → 新低 ${safe(row.c?.price_low)}<br>DIF ${safe(row.a?.dif_min)} → ${safe(row.c?.dif_min)}<br>DEA ${safe(row.a?.dea_min)} → ${safe(row.c?.dea_min)}<br>月线新低日 ${safe(formatDate(row.daily_price_low_date||row.c?.low_date))}</small></td><td><span class="two-center-status">${row.divergence_at?'月线底背离成立':'日线底分型已确认'}</span></td><td><button type="button" class="m30-detail-open" data-monthly-open="${safe(row.code)}" data-monthly-record="${safe(row._monthlyReminderKey)}">▶ 查看月线与背离依据</button></td>${monthlyTrackingCells(row)}</tr>`;
     }).join('');
-    const modal=detail?`<div class="second-detail-modal m30-detail-modal" data-monthly-modal role="presentation"><section class="second-detail-dialog m30-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="monthlyConsolidationTitle"><header class="second-detail-head"><div><h3 id="monthlyConsolidationTitle">${safe(detail.name)} ${safe(detail.code)} · 月线盘整背驰一买</h3><p>日线底分型已确认 · 提醒 ${safe(formatDateTime(detail._monthlyConfirmedAt))}</p><p>最近30根月K内已确认月线顶分型 · 完整参考前低 ${safe(detail.previous_price_low)}</p></div><button type="button" class="second-detail-close" data-monthly-close aria-label="关闭弹窗">×</button></header>${combinedAnnotatedCharts(weeklyConsolidationChart(detail,'价格',150),weeklyConsolidationChart(detail,'MACD',150))}<p class="macd-shape-note">完整前后绿段DIF、DEA均不创新低，价格严格创新低；日线底分型的低点实际日不得早于月线新低日，右侧日K收盘确认后提醒。</p></section></div>`:'';
-    return `<section><div class="daily-filters"><label>提醒日期 <select id="monthlySignalDate">${options}</select></label></div><div class="two-center-hero"><h2>月线盘整背驰一买</h2><p>月线零轴下MACD绿→红→绿 → 价格严格跌破同轮完整前低、DIF与DEA均不创新低 → 已收盘日线底分型确认后提示。</p></div>${monthlyTrackingSummary(model,rows.filter(row=>modelSectorAccept(state,row)))}${rows.length?`<div class="wrap"><table class="two-center-table focus-table"><thead><tr><th>排名</th><th>${model.asset_scope==='stocks_and_etfs'?'股票 / ETF':'股票'}</th><th>买入提醒条件</th><th>卖出提醒条件</th><th>月线背离依据</th><th>当前状态</th><th>看图核验</th><th>提醒后涨跌</th><th>T+1收益</th><th>T+3收益</th><th>T+5收益</th></tr></thead><tbody>${body}</tbody></table></div>`:'<p class="daily-note">所选日期暂无已确认提醒。</p>'}${model.current_month_complete===false?'<p class="preclose-warning">当月月K尚未收定：按截至行情日的实际日线计算；月线顶分型的右侧月K必须已收定。已确认提醒保留当时的结构与日线确认时间。</p>':''}<p class="daily-note">扫描范围：${model.asset_scope==='stocks_and_etfs'?'股票与ETF':'股票'} · 已核验 ${safe(model.coverage??'--')} / ${safe(model.universe_count??'--')} 只 · 本轮跳过 ${safe(model.failed_count??0)} 只（复权、行情或参考段无法核验）。行情截止 ${safe(formatDate(model.daily_date))} · 计算 ${safe(formatDateTime(model.generated_at))}。历史核验保留原日线确认时间，不补发过去的提醒。</p><details class="daily-rules" open><summary>模型条件与计算口径</summary><p>30根月K内已确认月线顶分型 → 月线零轴下绿→红→绿 → 价格创新低、DIF与DEA均不创新低 → 日线底分型收盘确认。</p><p>${safe(model.rules)}</p><p>${safe(model.implementation)}</p></details>${modal}</section>`;
+    const modal=detail?`<div class="second-detail-modal m30-detail-modal" data-monthly-modal role="presentation"><section class="second-detail-dialog m30-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="monthlyConsolidationTitle"><header class="second-detail-head"><div><h3 id="monthlyConsolidationTitle">${safe(detail.name)} ${safe(detail.code)} · 月线盘整背驰一买</h3><p>${detail.divergence_at?'月线底背离成立':'日线底分型已确认'} · 提醒 ${safe(formatDateTime(detail._monthlyConfirmedAt))}</p><p>最近30根月K内已确认月线顶分型 · 完整参考前低 ${safe(detail.previous_price_low)}</p></div><button type="button" class="second-detail-close" data-monthly-close aria-label="关闭弹窗">×</button></header>${combinedAnnotatedCharts(weeklyConsolidationChart(detail,'价格',150),weeklyConsolidationChart(detail,'MACD',150))}<p class="macd-shape-note">完整前后绿段DIF、DEA均不创新低，价格严格创新低。</p></section></div>`:'';
+    return `<section><div class="daily-filters"><label>提醒日期 <select id="monthlySignalDate">${options}</select></label></div><div class="two-center-hero"><h2>月线盘整背驰一买</h2><p>月线零轴下MACD绿→红→绿 → 价格严格跌破同轮完整前低、DIF与DEA均不创新低。</p></div>${monthlyTrackingSummary(model,rows.filter(row=>modelSectorAccept(state,row)))}${rows.length?`<div class="wrap"><table class="two-center-table focus-table"><thead><tr><th>排名</th><th>${model.asset_scope==='stocks_and_etfs'?'股票 / ETF':'股票'}</th><th>买入提醒条件</th><th>卖出提醒条件</th><th>月线背离依据</th><th>当前状态</th><th>看图核验</th><th>提醒后涨跌</th><th>T+1收益</th><th>T+3收益</th><th>T+5收益</th></tr></thead><tbody>${body}</tbody></table></div>`:'<p class="daily-note">所选日期暂无已确认提醒。</p>'}${model.current_month_complete===false?'<p class="preclose-warning">当月月K尚未收定：按截至行情日的实际日线计算；月线顶分型的右侧月K必须已收定。已确认提醒保留当时的结构与日线确认时间。</p>':''}<p class="daily-note">扫描范围：${model.asset_scope==='stocks_and_etfs'?'股票与ETF':'股票'} · 已核验 ${safe(model.coverage??'--')} / ${safe(model.universe_count??'--')} 只 · 本轮跳过 ${safe(model.failed_count??0)} 只（复权、行情或参考段无法核验）。行情截止 ${safe(formatDate(model.daily_date))} · 计算 ${safe(formatDateTime(model.generated_at))}。历史核验保留原日线确认时间，不补发过去的提醒。</p><details class="daily-rules" open><summary>模型条件与计算口径</summary><p>30根月K内已确认月线顶分型 → 月线零轴下绿→红→绿 → 价格创新低、DIF与DEA均不创新低。</p><p>${safe(model.rules)}</p><p>${safe(model.implementation)}</p></details>${modal}</section>`;
 }
 function weeklyConsolidationFirstPanel(state){
     state.displayedAlertCount=0;
     const historyView=weeklyReminderHistory('周线盘整背驰一买',state);if(historyView.html!==null)return historyView.html;
     const model=dailyExtra.weeklyConsolidationFirst||{};
     if(!weeklyConsolidationRule(model.version))return '<section class="two-center-hero"><h2>周线盘整背驰一买</h2><p>尚无新规则的收盘扫描结果；收盘流水线完成后显示。</p></section>';
-    const dailyConfirmationText=model.version==='weekly-consolidation-divergence-v6'?'日线缠论底分型或MACD红柱，任一收盘确认后提示':'日线MACD红柱收盘确认后提示';
+    const dailyConfirmationText=model.version==='weekly-consolidation-divergence-v7'?'周线底背离成立即提示':model.version==='weekly-consolidation-divergence-v6'?'日线缠论底分型或MACD红柱，任一收盘确认后提示':'日线MACD红柱收盘确认后提示';
     const age=state.cMaxAge==null?'all':state.cMaxAge,ageLimit=age==='all'?Infinity:Number(age),chartWeeks=Number(state.chartWeeks||model.default_chart_weeks||150);
     const focusCode=String(state.focusCode||'').padStart(6,'0'),focusRow=(model.rows||[]).find(row=>String(row.code).padStart(6,'0')===focusCode);
     const defaultRows=(model.rows||[]).filter(row=>Number(row.c_age_weeks)<=ageLimit);
@@ -3758,7 +3761,7 @@ function weeklyConsolidationFirstPanel(state){
     const focusSignal=focusRow?shortCycleConditionState(evidenceOf(focusRow)).signal:null;
     const focusReplayNote=focusSignal?.['周线快照事后生成']?' 此记录是历史规则回放，周线结构快照为事后生成，并非当时实时信号。':'';
     const focusNotice=focusRow?`<p class="stock-lookup-focus"><strong>股票检索定位：</strong>${safe(focusRow.name)} ${safe(focusRow.code)} · 记录日期 ${safe(formatDate(state.focusDate||model.daily_date))}。该结构原始排名 #${safe(focusRow.rank??'--')}，${defaultRows.includes(focusRow)?'在当前时间范围内':'超出当前时间范围，已临时置顶展示'}；下表保留原始排名，并展示该笔买入、卖出条件依据。${safe(focusReplayNote)}</p>`:'';
-    return `<section>${historyView.controls}<div class="two-center-hero"><h2>周线盘整背驰一买</h2><p>周线零轴下MACD绿→红→绿 → 价格严格跌破同轮完整前低、DIF与DEA均不创新低 → ${safe(dailyConfirmationText)}。</p></div>${focusNotice}<label class="macd-lookback">价格新低距今上限 <select id="weeklyConsolidationAge">${ageOptions}</select></label><label class="macd-lookback">图表区间 <select id="weeklyConsolidationChartWeeks">${chartOptions}</select></label>${shortCycleFilterPanel(state,allRows,evidenceOf)}${shortCycleOutcomePanel('周线盘整背驰一买',rows,row=>String(row.code),evidenceOf,{date:model.daily_date})}<p class="daily-note">${safe(dailyConfirmationText)}；扫描包含股票与ETF。</p><div class="two-center-stats"><span><b>${rows.length}</b><small>当前展示</small></span><span><b>${safe(model.eligible)}</b><small>符合形态总数</small></span></div><p class="daily-note">周线完整底背离＋${safe(dailyConfirmationText)}；仅交易日收盘扫描提醒。提醒后涨跌计算至最新收盘或退出参考价；T+1/3/5只统计已触发买入提醒的股票，按提醒日收盘至后续市场交易日收盘结算；卖出仅由严格30分钟MACD顶背离触发，日线顶分型只作黄色提示。旧历史依据按原冻结规则展示，历史回放并非当时推送，未触发和未结算不计入胜率分母。</p>${referenceHtml}<details class="daily-rules" open><summary>模型条件与计算口径</summary><p>${safe(model.rules||'')}</p><p>${safe(model.implementation||'')}</p></details>${rows.length?`<div class="wrap"><table class="two-center-table focus-table"><thead><tr><th>排名</th><th>股票／ETF</th><th>买入提醒条件</th><th>入选原因</th><th>当前状态</th><th>看图核验</th><th>关键位置</th><th>选出／提醒触发时间</th><th>提醒后涨跌</th>${SHORT_CYCLE_HORIZONS.map(h=>`<th>T+${h}收益</th>`).join('')}<th>卖出提醒条件</th></tr></thead><tbody>${body}</tbody></table></div>`:'<p class="daily-note">当前参数下暂无已确认提醒的股票或ETF。</p>'}${modal}</section>`;
+    return `<section>${historyView.controls}<div class="two-center-hero"><h2>周线盘整背驰一买</h2><p>周线零轴下MACD绿→红→绿 → 价格严格跌破同轮完整前低、DIF与DEA均不创新低。</p></div>${focusNotice}<label class="macd-lookback">价格新低距今上限 <select id="weeklyConsolidationAge">${ageOptions}</select></label><label class="macd-lookback">图表区间 <select id="weeklyConsolidationChartWeeks">${chartOptions}</select></label>${shortCycleFilterPanel(state,allRows,evidenceOf)}${shortCycleOutcomePanel('周线盘整背驰一买',rows,row=>String(row.code),evidenceOf,{date:model.daily_date})}<p class="daily-note">${safe(dailyConfirmationText)}；扫描包含股票与ETF。</p><div class="two-center-stats"><span><b>${rows.length}</b><small>当前展示</small></span><span><b>${safe(model.eligible)}</b><small>符合形态总数</small></span></div><p class="daily-note">周线完整底背离＋${safe(dailyConfirmationText)}；仅交易日收盘扫描提醒。提醒后涨跌计算至最新收盘或退出参考价；T+1/3/5只统计已触发买入提醒的股票，按提醒日收盘至后续市场交易日收盘结算；卖出仅由严格30分钟MACD顶背离触发，日线顶分型只作黄色提示。旧历史依据按原冻结规则展示，历史回放并非当时推送，未触发和未结算不计入胜率分母。</p>${referenceHtml}<details class="daily-rules" open><summary>模型条件与计算口径</summary><p>${safe(model.rules||'')}</p><p>${safe(model.implementation||'')}</p></details>${rows.length?`<div class="wrap"><table class="two-center-table focus-table"><thead><tr><th>排名</th><th>股票／ETF</th><th>买入提醒条件</th><th>入选原因</th><th>当前状态</th><th>看图核验</th><th>关键位置</th><th>选出／提醒触发时间</th><th>提醒后涨跌</th>${SHORT_CYCLE_HORIZONS.map(h=>`<th>T+${h}收益</th>`).join('')}<th>卖出提醒条件</th></tr></thead><tbody>${body}</tbody></table></div>`:'<p class="daily-note">当前参数下暂无已确认提醒的股票或ETF。</p>'}${modal}</section>`;
 }
 function compoundPanel(state){
     const payload=dailyExtra.compound;
@@ -4500,7 +4503,7 @@ function thirtyMinuteFirstPanel(){
 }
 const M30_RESEARCH_MAIN_MODE='directional|valley_lift';
 function currentEffectiveAlertCount(modelId){
-    if(modelId==='monthly_consolidation_first'){const m=dailyExtra.monthlyConsolidationFirst;if(m?.version==='monthly-consolidation-divergence-v1')return new Set((m.rows||[]).filter(r=>r.bottom_confirmed).map(r=>r.code)).size;return Number(dailyExtra.navigationSignals?.counts?.[modelId]||0)}
+    if(modelId==='monthly_consolidation_first'){const m=dailyExtra.monthlyConsolidationFirst;if(['monthly-consolidation-divergence-v1','monthly-consolidation-divergence-v2'].includes(m?.version))return new Set((m.rows||[]).filter(r=>r.bottom_confirmed).map(r=>r.code)).size;return Number(dailyExtra.navigationSignals?.counts?.[modelId]||0)}
     if(modelId==='second')return dailyExtra.classIiTracking?.archived_current_count??dailyExtra.classIiTracking?.stocks?.filter(row=>row.status==='当前有效').length??dailyExtra.navigationSignals?.counts?.second??0;
     if(modelId==='m30_first')return 0;
     const globalCounts=dailyExtra.navigationSignals?.counts;
@@ -4669,10 +4672,10 @@ function stockLookupEntries(primary=data,extra=dailyExtra){
         for(const row of payload?.rows||[]){
             if(model==='周线盘整背驰一买'){
                 const version=payload.version||row.rule_version,rule=weeklyConsolidationRule(version);
-                const confirmation=version==='weekly-consolidation-divergence-v6'?row.daily_confirmation:row.daily_macd_confirmation;
+                const confirmation=['weekly-consolidation-divergence-v6','weekly-consolidation-divergence-v7'].includes(version)?row.daily_confirmation:row.daily_macd_confirmation;
                 const red=version==='weekly-consolidation-divergence-v6'?confirmation?.daily_macd_confirmation:confirmation;
                 const bottom=version==='weekly-consolidation-divergence-v6'?confirmation?.fractal:null;
-                const ready=(red?.confirmed_at&&Number.isFinite(Number(red.macd))&&Number(red.macd)>0)||
+                const ready=(version==='weekly-consolidation-divergence-v7'&&confirmation?.kind==='weekly_divergence')||(red?.confirmed_at&&Number.isFinite(Number(red.macd))&&Number(red.macd)>0)||
                     (bottom?.type==='底'&&dateKey(bottom.confirmed_at)===dateKey(payload.daily_date));
                 const close=extra.dailyCloseReminders||extra.navigationSignals?.dailyCloseReminders;
                 const signal=close?.signals?.[`${model}|${String(row.code).padStart(6,'0')}`]?.['提醒'];
@@ -4684,7 +4687,7 @@ function stockLookupEntries(primary=data,extra=dailyExtra){
     for(const event of extra.shortCycleAlertRates?.events||[]){
         if(event.model==='日线盘整背驰一买')continue;
         if(['周线类二买','周线盘整背驰一买'].includes(event.model)&&
-            !['model-daily-bottom-close-v1',...(event.model==='周线盘整背驰一买'?['model-weekly-daily-macd-red-close-v1','model-weekly-daily-bottom-or-macd-close-v1']:[])].some(rule=>event.rule_version===rule||event.rule_versions?.includes(rule)))continue;
+            !['model-daily-bottom-close-v1',...(event.model==='周线盘整背驰一买'?['model-weekly-daily-macd-red-close-v1','model-weekly-daily-bottom-or-macd-close-v1','model-weekly-divergence-close-v1']:[])].some(rule=>event.rule_version===rule||event.rule_versions?.includes(rule)))continue;
         add(event.model,event,event.triggered_at,
             String(event.origin||'').includes('回放')?'回放推定提醒':'提醒触发',
             event.origin||'提醒归档',event.event_id||'');
@@ -4699,14 +4702,14 @@ function stockLookupEntries(primary=data,extra=dailyExtra){
         monthlyArchivedCodes.add(code);
     }
     for(const row of monthly.rows||[]){
-        if(row.bottom_confirmed!==true)continue;
+        if(row.bottom_confirmed!==true||row.divergence_at)continue;
         const code=String(row.code||'').padStart(6,'0'),confirmed=row.daily_bottom_fractal?.confirmed_at;
         if(!confirmed&&monthlyArchivedCodes.has(code))continue;
         const when=confirmed||monthly.daily_date,key=`${code}|${dateKey(when)}`;
         if(!monthlyRecords.has(key))monthlyRecords.set(key,{row,when});
     }
     for(const {row,when,event} of monthlyRecords.values())
-        add('月线盘整背驰一买',row,when,'日线底分型已确认',event?.origin||'模型当日展示',event?.event_id||'');
+        add('月线盘整背驰一买',row,when,row.divergence_at?'月线底背离成立':'日线底分型已确认',event?.origin||'模型当日展示',event?.event_id||'');
     for(const field of ['events','replay_events','recent_replay_events'])for(const event of extra.macdModelHistory?.[field]||[])add(event.model,event,event.triggered_at,'买入条件已确认','模型扫描',event.event_id);
     for(const record of extra.modelPoolFunnels?.rows||[]){
         const event=record.event;
@@ -5470,7 +5473,7 @@ function installLegacyHistoryHandlers(content,state){
 function confluenceReferencePanel(state){
     const ref=dailyExtra.confluenceReference||{},days=(ref.days||[]).slice(-15).reverse();
     const chosen=state.refDate||ref.through,day=days.find(item=>item.date===chosen)||days[0];
-    if(!day)return '<section><h2>行业共振参考</h2><p>共振参考尚待核验，请稍后刷新。原模型名单可继续查看。</p></section>';
+    if(!day)return '<section class="holding-pool"><h2>行业共振参考</h2><p>共振参考尚待核验，请稍后刷新。原模型名单可继续查看。</p></section>';
     const board=state.refBoard||'mainboard',sector=state.refSector||'all',sort=state.refSort||'first';
     const source=(day.rows||[]).filter(row=>row.board===board),sectors=[...new Set(source.map(row=>row.sector))].sort();
     const rows=source.filter(row=>sector==='all'||row.sector===sector);
@@ -5482,7 +5485,7 @@ function confluenceReferencePanel(state){
     }
     const market=day.market||{},marketText={strong:'中证1000：强势',weak:'中证1000：弱势',mixed:'中证1000：震荡',unknown:'大盘状态：待核验'}[market.state]||'大盘状态：待核验';
     const study=ref.exit_study||{},studyHtml=state.refResearch?`<div class="table-wrap"><table><thead><tr><th>固定研究对照</th><th>参考净估值均值</th><th>正估值比例</th><th>平均收盘路径回撤</th></tr></thead><tbody>${(study.rows||[]).map(r=>`<tr><td>${safe(r.name)}</td><td>${value(r.mean_pct)}</td><td>${r.positive_pct.toFixed(1)}%</td><td>${value(r.drawdown_pct)}</td></tr>`).join('')}</tbody></table><p class="meta">截至 ${safe(study.through||'')}，仅64只已满10日老样本、6个识别日，53只集中同一天。按次日开盘和T+1作估值，部分一字K退出成交未知；开盘终点与原5日收盘成绩不同。大盘硬退出虽减少回撤，本轮也错过反弹，暂不作为正式卖出条件。</p></div>`:'';
-    return `<section><h2>行业共振参考</h2><p class="meta">观察日期 ${safe(day.date)} · ${safe(day.origin||'参考观察')} · 生成 ${safe(String(ref.generated_at||'待核验').replace('T',' ').replace('+08:00',''))} · 原周线模型旧名单的独立观察</p>
+    return `<section class="holding-pool"><h2>行业共振参考</h2><p class="meta">观察日期 ${safe(day.date)} · ${safe(day.origin||'参考观察')} · 生成 ${safe(String(ref.generated_at||'待核验').replace('T',' ').replace('+08:00',''))} · 原周线模型旧名单的独立观察</p>
     <div class="daily-filters"><label>观察日期 <select data-confluence="refDate">${days.map(d=>`<option value="${d.date}"${d.date===day.date?' selected':''}>${d.date} · ${d.rows.filter(r=>r.board===board).length}只</option>`).join('')}</select></label><label>范围 <select data-confluence="refBoard"><option value="mainboard"${board==='mainboard'?' selected':''}>主板</option><option value="growth20"${board==='growth20'?' selected':''}>20%组（探索）</option></select></label><label>一级行业 <select data-confluence="refSector"><option value="all">全部一级行业</option>${sectors.map(s=>`<option${s===sector?' selected':''}>${safe(s)}</option>`).join('')}</select></label><label>排序 <select data-confluence="refSort">${[['first','首次即共振优先'],['peers','同业共振数量从多到少'],['peers_up','同业共振数量从少到多'],['strength','价格与资金共同强度从高到低']].map(([k,n])=>`<option value="${k}"${sort===k?' selected':''}>${n}</option>`).join('')}</select></label></div>
     <p>${marketText}${market.day_pct!=null?' · 当日 '+value(market.day_pct):''}${market.weak_and_falling?' · 弱势延续，注意风险':''}${market.break_previous_low?' · 指数收盘跌破前日低点':''}。${day.verified?'观察池资金与行情已核验':'覆盖 '+day.covered+'/'+day.pool+'，相对强度仅按已核验部分计算，请等待补齐。'}</p>
     <p>近3日涨幅、累计主力净流入均在同日同涨跌幅组观察池前20%，且累计流入为正；同业另有至少2只同步满足。首次、持续及后续形成共振分别标注，仅供选股参考。</p>
@@ -5831,7 +5834,6 @@ draw=function(){
         else if(location.hash==='#weekly-consolidation-first')activeDaily='weekly_consolidation_first';
         else if(location.hash==='#monthly-consolidation-first')activeDaily='monthly_consolidation_first';
         else if(location.hash==='#holding-pool')activeDaily='holding_pool';
-        else if(['#daily-priority','#daily-priority-research'].includes(location.hash))activeDaily='daily_priority';
         else if(location.hash==='#macd-strategy'||location.hash==='#daily-first-buy')activeDaily='two_centers';
         else if(location.hash==='#m30-first-buy')activeDaily='d2_alert';
         else if(location.hash==='#m30-two-centers')activeDaily='d2_alert';
@@ -6239,8 +6241,8 @@ function compactModelNotes(root){
 function standardizeModelHeading(root,id){
     const descriptions={
         second:'D0→G1→D1→G2→D2；中枢相似分达到入选门槛后，按所选提醒日期查看当前有效股票。',
-        daily_macd:'日线零轴下绿→红→绿，价格跌破完整前低而DIF、DEA均不创新低；日线底分型右侧收盘确认。',
-        sixty_minute_macd:'日线严格向下一笔内，60分钟MACD底背离，并由60分钟底分型右侧K线收盘确认。',
+        daily_macd:'日线零轴下绿→红→绿，价格跌破完整前低而DIF、DEA均不创新低。',
+        sixty_minute_macd:'日线严格向下一笔内，60分钟盘背一买。',
         d2_alert:'第二回调双路径提醒；确认结果按所选提醒日期展示。'
     };
     if(!descriptions[id])return;
@@ -6774,16 +6776,17 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
             if(r.scope_version==='classified-pools-today-v2' && r.origin==='实时观察' && r.confirmed_at.slice(0,10)===today() && now>=at && now-at<=2700000 && observed>=at && observed<=now && !seen[r.id])fresh.push(r);
         }
         if(!fresh.length)return;
-        var names=[];for(i=0;i<fresh.length;i++)names.push((fresh[i].id.indexOf('week-m30|')===0?'30分钟 ':'')+fresh[i].name+' '+fresh[i].code);
+        var names=[];for(i=0;i<fresh.length;i++)names.push((fresh[i].id.indexOf('week-m30|')===0?'30分钟 ':'60分钟 ')+fresh[i].name+' '+fresh[i].code);
         // Permission follows the site's existing browser notification opt-in.
         var noticeEnabled = false;
         try { noticeEnabled = location.hostname.toLowerCase()==='waxwingin.github.io' ?
             (typeof d2NotificationEnabled === 'function' && d2NotificationEnabled()) :
             localStorage.getItem('waxwing_private_notice_enabled')==='1'; } catch(e){}
-        if(window.Notification && Notification.permission==='granted' && noticeEnabled) {
-            try {new Notification('WaXwing · 背离观察',{body:names.join('、'),tag:'waxwing-month-week-m60'});}catch(e){}
-        }
         button.style.background='#fff4da';button.title='新增：'+names.join('、');
+        if(!noticeEnabled || !window.Notification || Notification.permission!=='granted')return;
+        try {
+            new Notification('WaXwing · 新触发底背离',{body:names.join('、'),tag:'waxwing-month-week-m60'});
+        } catch(e){return;}
         for(i=0;i<fresh.length;i++)seen[fresh[i].id]=true;
         try{localStorage.setItem('waxwing-month-week-m60-seen-v1',JSON.stringify(seen));}catch(e){}
     }
