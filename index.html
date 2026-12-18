@@ -596,12 +596,13 @@ const historicalBuyConditions=(()=>{
         const row=(label,result)=>rows.push(`<tr><th scope="row">${esc(label)}</th><td>${result}</td></tr>`);
         if(macd){
             const isDaily=model==='日线MACD底背离选股法';
-            const directMacd=confirmationVersions.some(v=>['daily-full-cycle-dif-dea-bottom-v4','daily-strict-down-bi-m60-dif-dea-bottom-v6'].includes(v));
+            const pure60=confirmationVersions.includes("m60-full-cycle-dif-dea-v7");
+            const directMacd=pure60||confirmationVersions.some(v=>['daily-full-cycle-dif-dea-bottom-v4','daily-strict-down-bi-m60-dif-dea-bottom-v6'].includes(v));
             const fullDaily=isDaily&&(directMacd||event.rule_version==='daily-full-cycle-dif-dea-bottom-v3'||saved.rule_version==='daily-full-cycle-dif-dea-bottom-v3');
             const stroke=saved[isDaily?'weekly_stroke':'daily_stroke']||{},signal=saved[isDaily?'daily':'m60']||evidence;
             const a=signal.first||{},b=signal.second||{},bottom=signal.bottom||{};
-            row('模型入选条件',directMacd?(isDaily?'日线':'日线严格向下一笔内，60分钟')+'零轴下绿→红→绿，价格严格跌破同轮完整前低，DIF、DEA均不创新低':fullDaily?'日线DIF、DEA在零轴下呈相邻绿→红→绿；价格严格跌破完整前绿段及同轮负轴前低，完整前后绿段DIF、DEA最低值均不创新低（允许相等）；日线底分型右侧日K收盘确认':isDaily?'最近30个交易周内严格周线顶分型，周线向下一笔未完成；其内日线绿→红→绿，两低点DIF及DEA均在零轴下，价格新低而两线最低值未创新低；日线底分型收盘确认':`最近50个交易日内严格日线顶分型，向下一笔未完成且下跌超过 ${number(event.threshold??20)} 个交易日；其内60分钟绿→红→绿，两低点DIF及DEA均在零轴下，价格新低而两线最低值未创新低；60分钟底分型收盘确认`);
-            if(fullDaily)row('同轮负轴参考起点',`${time(signal.reference_start_at)}；完整参考前低 ${number(a.price_low)}`);
+            row('模型入选条件',directMacd?(isDaily?'日线':pure60?'60分钟MACD':'旧版：日线严格向下一笔内，60分钟')+'零轴下绿→红→绿，价格严格跌破同轮完整前低，DIF、DEA均不创新低':fullDaily?'日线DIF、DEA在零轴下呈相邻绿→红→绿；价格严格跌破完整前绿段及同轮负轴前低，完整前后绿段DIF、DEA最低值均不创新低（允许相等）；日线底分型右侧日K收盘确认':isDaily?'最近30个交易周内严格周线顶分型，周线向下一笔未完成；其内日线绿→红→绿，两低点DIF及DEA均在零轴下，价格新低而两线最低值未创新低；日线底分型收盘确认':`最近50个交易日内严格日线顶分型，向下一笔未完成且下跌超过 ${number(event.threshold??20)} 个交易日；其内60分钟绿→红→绿，两低点DIF及DEA均在零轴下，价格新低而两线最低值未创新低；60分钟底分型收盘确认`);
+            if(fullDaily||pure60)row('同轮负轴参考起点',`${time(signal.reference_start_at)}；完整参考前低 ${number(a.price_low)}`);
             else row(isDaily?'周线下跌起点':'日线下跌起点',`${time(stroke.top?.date)}／${number(stroke.top?.price)}；顶分型右侧确认 ${time(stroke.top?.confirmed_at)}`);
             row('前段绿柱',`${time(a.start_at)} → ${time(a.end_at)}；低点 ${time(a.low_at)}／${number(a.price_low)}`);
             row('后段绿柱',`${time(b.start_at)} → ${time(b.end_at)}；低点 ${time(b.low_at)}／${number(b.price_low)}`);
@@ -743,7 +744,7 @@ function combinedAnnotatedCharts(priceHtml,macdHtml){
     return `<div class="macd-chart-panel macd-combined-chart"><strong>价格与MACD · 共用时间轴</strong><small class="macd-combined-legend">${price.legend} ${macd.legend}</small><div class="macd-chart-scroll"><svg viewBox="0 0 ${price.w} ${height}" preserveAspectRatio="none" role="img" aria-label="价格、DIF、DEA及MACD，共用时间轴"><g>${price.body}</g><line x1="40" x2="${price.w-40}" y1="${price.h+gap/2}" y2="${price.h+gap/2}" stroke="#e2e8f0"/><g transform="translate(0 ${price.h+gap})">${macd.body}</g></svg></div></div>`;
 }
 function integratedMacdModalChart(charts,tab,state){
-    const options=tab==='daily_macd'?[['daily_chart','日线'],['weekly_chart','周线']]:[['minute_chart','60分钟'],['daily_chart','日线']];
+    const options=tab==='daily_macd'?[['daily_chart','日线'],['weekly_chart','周线']]:[['minute_chart','60分钟']];
     const selected=options.some(([key])=>key===state.macdPeriod)?state.macdPeriod:options[0][0];
     const label=options.find(([key])=>key===selected)[1];
     return `<label class="macd-period-select">查看周期 <select data-integrated-macd-period>${options.map(([key,title])=>`<option value="${key}"${key===selected?' selected':''}>${title}</option>`).join('')}</select></label>${integratedMacdChart(charts[selected],label)}`;
@@ -789,7 +790,7 @@ function integratedMacdPanel(tab,state){
     const allOption=`<option value="all"${selected==='all'?' selected':''}>全部历史 · ${reminderStockCount(filteredGroups.flatMap(group=>group.rows))}只</option>`;
     const dateOptions=reminderDateOptions(filteredGroups,{latestDate:latest,latestRows,latestValue:latest,selectedDate:selected});
     const controls=`<div class="daily-filters integrated-macd-filters"><label>提醒日期 <select data-integrated-macd-date>${allOption}${selected==='all'?dateOptions.replace(' selected',''):dateOptions}</select></label><label>股票检索 <input data-integrated-macd-query value="${safe(state.macdQuery||'')}" placeholder="代码或名称"></label></div>`;
-    const rule=tab==='daily_macd'?('日线DIF、DEA在零轴下呈相邻绿→红→绿；价格严格跌破完整前绿段及同轮负轴前低，DIF、DEA各自最低值均不创新低。'):'日线严格向下一笔内，60分钟绿→红→绿；价格新低而DIF、DEA未创新低。';
+    const rule=tab==='daily_macd'?('日线DIF、DEA在零轴下呈相邻绿→红→绿；价格严格跌破完整前绿段及同轮负轴前低，DIF、DEA各自最低值均不创新低。'):'60分钟MACD零轴下绿→红→绿，股价严格创新低，DIF、DEA均不创新低（允许持平）。';
     const historicalDates=groups.map(g=>g.date).sort(),range=historicalDates.length?`${formatDate(historicalDates[0])}—${formatDate(historicalDates.at(-1))}`:'尚无归档';
     const settledRows=rows.filter(event=>Object.values(event.outcomes||{}).some(value=>value?.status==='已结算'&&value.return_pct!=null)||event.strict_m30_top_divergence_exit?.status==='已触发'&&event.strict_m30_top_divergence_exit.return_pct!=null);
     const performance=settledRows.length?`<section class="short-cycle-outcomes">${integratedMacdSummary(rows,'当前筛选收益')}</section>`:'';
@@ -6242,7 +6243,7 @@ function standardizeModelHeading(root,id){
     const descriptions={
         second:'D0→G1→D1→G2→D2；中枢相似分达到入选门槛后，按所选提醒日期查看当前有效股票。',
         daily_macd:'日线零轴下绿→红→绿，价格跌破完整前低而DIF、DEA均不创新低。',
-        sixty_minute_macd:'日线严格向下一笔内，60分钟盘背一买。',
+        sixty_minute_macd:'60分钟MACD零轴下绿→红→绿，股价严格创新低，DIF、DEA均不创新低（允许持平）。',
         d2_alert:'第二回调双路径提醒；确认结果按所选提醒日期展示。'
     };
     if(!descriptions[id])return;
