@@ -6866,16 +6866,18 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
     function prioritizeNavigation() {
         if(!window.document)return;
         placeTools();
+        var sixty=document.getElementById('daily-sixty_minute_macd');
         var weekly=document.getElementById('daily-weekly_consolidation_first');
         var monthly=document.getElementById('daily-monthly_consolidation_first');
         var industry=document.getElementById('daily-confluence_reference');
-        if(!weekly || !monthly || !industry || weekly.parentNode!==industry.parentNode ||
+        if(!sixty || !weekly || !monthly || !industry || sixty.parentNode!==industry.parentNode || weekly.parentNode!==industry.parentNode ||
            monthly.parentNode!==industry.parentNode)return;
         var nav=weekly.parentNode;
-        if(nav.children[0]===weekly && nav.children[1]===monthly && nav.children[2]===industry)return;
+        if(nav.children[0]===sixty && nav.children[1]===weekly && nav.children[2]===monthly && nav.children[3]===industry)return;
         nav.insertBefore(industry,nav.firstChild);
         nav.insertBefore(monthly,industry);
         nav.insertBefore(weekly,monthly);
+        nav.insertBefore(sixty,weekly);
     }
     if(window.MutationObserver && document.body) {
         new window.MutationObserver(prioritizeNavigation).observe(document.body,{childList:true,subtree:true});
