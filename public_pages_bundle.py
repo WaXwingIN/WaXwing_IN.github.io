@@ -11,6 +11,8 @@ MAX_BYTES=990_000_000
 
 def hosted(name):
     if name.startswith(('.git/','.github/')) or name=='public_pages_bundle.py':return False
+    # D2 is loaded via manifest-backed objects. Keep the legacy aggregate on both Git branches.
+    if name=='data/daily_extra_d2.json':return False
     if name.startswith('data/evidence_charts/'):return False
     if name.startswith('data/page/') and not name.startswith('data/page/objects/'):
         return name=='data/page/manifest.json'
