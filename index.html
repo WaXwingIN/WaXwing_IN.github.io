@@ -821,7 +821,9 @@ function originalMacdPanel(tab,state){
     const history=dailyExtra.macdModelHistory||{},name=tab==='daily_macd'?'日线MACD底背离选股法':'60分钟MACD底背离选股法';
     const snapshot=history.snapshots?.[tab]||{},snapshotLatest=shortCycleDate(snapshot.data_through||snapshot.asof||history.data_through||data.daily_date);
     const recent=history.recent_replay||{};
-    const latest=shortCycleDate(data.daily_date||snapshotLatest);
+    const dailyLatest=shortCycleDate(data.daily_date||snapshotLatest);
+    // Intraday hourly signals can precede the completed daily snapshot.
+    const latest=tab==='sixty_minute_macd' && snapshotLatest>dailyLatest ? snapshotLatest : dailyLatest;
     // One archive and one date selector: recalculated and prior scans coexist.
     // Prefer the original scan when the same wave has multiple saved copies.
     const sourceArchive=[...(history.replay_events||[]),...(history.recent_replay_events||[]),...(history.events||[])];
