@@ -798,28 +798,10 @@ function hourlyFocusRows(){
     var f=(dailyExtra.navigationSignals||{}).hourlyFocus;
     return f&&f.date.replace(/-/g,'')===day?f.rows:[];
 }
-function hourlyFocusPanel(tab,state){
-    var h=hourlyFocusRows(),weekly=tab==='weekly_consolidation_first',daily=tab==='daily_macd';
-    var q=String((weekly?'':state.macdQuery)||'').trim().toLowerCase(),i,x,items=[],total=0,both=0;
-    for(i=0;i<h.length;i++){
-        x=h[i];
-        if((weekly&&!x[5])||(daily&&!x[4]))continue;
-        if(q&&(x[0]+' '+x[1]).toLowerCase().indexOf(q)<0)continue;
-        items.push(x);if(x[4]||x[5])both++;
-    }
-    if(!items.length)return '';
-    items.sort(function(a,b){return (Number(b[4])+Number(b[5])-Number(a[4])-Number(a[5]))||b[2].localeCompare(a[2])||a[0].localeCompare(b[0]);});
-    var body='',filter=!weekly&&!daily&&both>0;
-    for(i=0;i<items.length;i++){
-        x=items[i];
-        var mark=x[4]||x[5];
-        body+='<tr data-overlap="'+(mark?'1':'0')+'"'+(filter&&!mark?' style="display:none"':'')+'><td><b>'+safe(x[1])+'</b> '+safe(x[0])+'</td><td>'+safe(x[2])+'</td><td>'+(x[4]?'日线 ':'')+(x[5]?'周线':'')+(mark?'':'—')+'</td><td>'+safe(x[3])+'</td></tr>';
-    }
-    var switcher=filter?'<select aria-label="60分钟观察范围" onchange="var a=document.getElementById(&quot;hourlyFocusTable&quot;).rows;for(var i=0;i&lt;a.length;i++){a[i].style.display=this.selectedIndex||a[i].getAttribute(&quot;data-overlap&quot;)===&quot;1&quot;?&quot;&quot;:&quot;none&quot;}"><option>同日多周期 '+both+' 只</option><option>全部60分钟 '+items.length+' 只</option></select>':'';
-    return '<section class="holding-pool"><h2>60分钟底背离速查 · '+(filter?switcher:items.length+' 只')+'</h2><p class="meta">'+safe(String(data.daily_date))+' · 最新行情日独立速查，按代码合并。回放与补算未补发提醒，完整历史见下方。</p><div class="wrap" style="max-height:320px;overflow:auto"><table><thead><tr><th>股票 / ETF</th><th>60分钟时间</th><th>同日其他周期</th><th>60分钟来源</th></tr></thead><tbody id="hourlyFocusTable">'+body+'</tbody></table></div></section>';
+function integratedMacdPanel(tab,state){
+    if(tab==='daily_macd')return newCyclePanel(tab,state,function(){return fullCycleMacd(tab,state);});
+    return fullCycleMacd(tab,state);
 }
-function integratedMacdPanel(tab,state){return (tab==='sixty_minute_macd'?hourlyFocusPanel(tab,state):'')+archiveMacdPanel(tab,state);}
-function archiveMacdPanel(tab,state){if(tab==='daily_macd')return newCyclePanel(tab,state,function(){return fullCycleMacd(tab,state);});return fullCycleMacd(tab,state);}
 function fullCycleMacd(tab,state){
     var html=originalMacdPanel(tab,state);
     if(tab!=='sixty_minute_macd')return html;
@@ -870,7 +852,18 @@ function originalMacdPanel(tab,state){
     const historicalDates=groups.map(g=>g.date).sort(),range=historicalDates.length?`${formatDate(historicalDates[0])}—${formatDate(historicalDates.at(-1))}`:'尚无归档';
     const settledRows=rows.filter(event=>Object.values(event.outcomes||{}).some(value=>value?.status==='已结算'&&value.return_pct!=null)||event.strict_m30_top_divergence_exit?.status==='已触发'&&event.strict_m30_top_divergence_exit.return_pct!=null);
     const performance=settledRows.length?`<section class="short-cycle-outcomes">${integratedMacdSummary(rows,'当前筛选收益')}</section>`:'';
-    const table=rows.map((event,i)=>`<tr data-macd-event="${safe(event.event_id)}"><td>${i+1}</td><td><b>${safe(event.name)}</b><br>${safe(event.code)}</td><td class="short-cycle-condition integrated-buy-summary"><div class="m30-condition-result is-triggered">✅ 买入提醒 ${safe(formatDateTime(event.triggered_at))}</div><small>${safe(event.origin||'扫描结果归档')}</small><button type="button" class="m30-detail-open integrated-evidence-open" data-integrated-macd-detail="${safe(event.event_id)}">查看买入依据</button></td><td>模型扫描<br><small>重算／发现 ${safe(formatDateTime(event.discovered_at))}</small></td><td>${operationLatestReturnCell(name,event.code,event,true)}</td>${[1,3,5,10].map(h=>`<td>${shortCycleFixedReturnCell(event,true,h)}</td>`).join('')}<td>${m30FirstSellConditionCell(event)}</td></tr>`).join('');
+    // Only the latest session has cross-period observations. Never relabel earlier events.
+    const overlap=new Map();
+    if(tab==='sixty_minute_macd'){
+        for(const item of hourlyFocusRows()){
+            if(item[4]||item[5])overlap.set(item[0],item[4]&&item[5]?'日线、周线':item[4]?'日线':'周线');
+        }
+    }
+    function sameDayNote(event){
+        const periods=overlap.get(event.code);
+        return periods&&shortCycleDate(event.triggered_at)===dailyLatest?'<br><small>同日 · '+periods+'</small>':'';
+    }
+    const table=rows.map((event,i)=>`<tr data-macd-event="${safe(event.event_id)}"><td>${i+1}</td><td><b>${safe(event.name)}</b><br>${safe(event.code)}${sameDayNote(event)}</td><td class="short-cycle-condition integrated-buy-summary"><div class="m30-condition-result is-triggered">✅ 买入提醒 ${safe(formatDateTime(event.triggered_at))}</div><small>${safe(event.origin||'扫描结果归档')}</small><button type="button" class="m30-detail-open integrated-evidence-open" data-integrated-macd-detail="${safe(event.event_id)}">查看买入依据</button></td><td>模型扫描<br><small>重算／发现 ${safe(formatDateTime(event.discovered_at))}</small></td><td>${operationLatestReturnCell(name,event.code,event,true)}</td>${[1,3,5,10].map(h=>`<td>${shortCycleFixedReturnCell(event,true,h)}</td>`).join('')}<td>${m30FirstSellConditionCell(event)}</td></tr>`).join('');
     const detail=rows.find(e=>e.event_id===state.macdDetail),chartRow=detail&&(dailyExtra.macdSnapshots?.[tab]?.matches||[]).find(row=>String(row.code)===detail.code&&String((row[tab==='daily_macd'?'daily':'m60']?.bottom||{}).confirmed_at)===detail.fractal?.confirmed_at);
     const saved=detail?.structure_snapshot||{},rebuilt=detail&&dailyExtra.historicalMacdCharts?.[detail.event_id+'|'+detail.triggered_at];
     const charts={};
