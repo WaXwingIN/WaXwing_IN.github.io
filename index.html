@@ -346,7 +346,7 @@ body.waxwing-ui .d2-bottom-reminders{margin-top:4px;color:#64758a;font-size:12px
         }).observe(document.body, {childList:true, subtree:true, characterData:true});
     } else window.setInterval(function () { if (document.body) enhance(document.body); }, 1000);
 }());
-</script><main><div class="market-title-row"><div class="market-title-block"><div class="market-brand">WaXwing / 行情模型</div><h1 class="market-page-title">市场观察</h1></div></div><div id="meta" class="meta"></div><!--waxwing-hourly-entry-start--><div class="wx-observation-tools" id="waxwingObservationTools"><button id="waxwingHourlyLaunch" type="button" aria-controls="waxwingHourlyPanel" class="wx-table-action wx-hourly-launch" aria-expanded="false">月周线观察 · 60/30分钟</button></div><section id="waxwingHourlyPanel" class="wx-hourly-panel" style="display:none"></section><!--waxwing-hourly-entry-end--><section id="focusWatch" class="focus-watch" aria-label="下一交易日重点盯盘" hidden></section><div class="review-bar"><button id="openPerformance" class="review-btn" type="button">历史命中复盘 <span id="performanceCount" class="review-count">0</span></button><span id="performanceBrief" class="review-brief">点击查看最近3个工作日</span></div><div id="performanceModal" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="performanceTitle"><div class="modal-panel"><div class="modal-head"><h2 id="performanceTitle">历史命中复盘</h2><button id="closePerformance" class="modal-close" type="button" aria-label="关闭">×</button></div><div id="performance" class="modal-body"></div></div></div><div class="gate" id="ruleGate"><label for="rulePass">模型条件</label><input id="rulePass" type="password" inputmode="numeric" autocomplete="current-password" placeholder="输入口令"><button id="unlockRules" type="button">查看</button><span id="ruleMsg">条件已隐藏</span></div><div class="tabs"></div><div id="content"></div><script>
+</script><main><div class="market-title-row"><div class="market-title-block"><div class="market-brand">WaXwing / 行情模型</div><h1 class="market-page-title">市场观察</h1></div></div><div id="meta" class="meta"></div><!--waxwing-hourly-entry-start--><div class="wx-observation-tools" id="waxwingObservationTools"><button id="waxwingHourlyLaunch" type="button" aria-controls="waxwingHourlyPanel" class="wx-table-action wx-hourly-launch" aria-expanded="false">月周日背 · 突破20日线</button></div><section id="waxwingHourlyPanel" class="wx-hourly-panel" style="display:none"></section><!--waxwing-hourly-entry-end--><section id="focusWatch" class="focus-watch" aria-label="下一交易日重点盯盘" hidden></section><div class="review-bar"><button id="openPerformance" class="review-btn" type="button">历史命中复盘 <span id="performanceCount" class="review-count">0</span></button><span id="performanceBrief" class="review-brief">点击查看最近3个工作日</span></div><div id="performanceModal" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="performanceTitle"><div class="modal-panel"><div class="modal-head"><h2 id="performanceTitle">历史命中复盘</h2><button id="closePerformance" class="modal-close" type="button" aria-label="关闭">×</button></div><div id="performance" class="modal-body"></div></div></div><div class="gate" id="ruleGate"><label for="rulePass">模型条件</label><input id="rulePass" type="password" inputmode="numeric" autocomplete="current-password" placeholder="输入口令"><button id="unlockRules" type="button">查看</button><span id="ruleMsg">条件已隐藏</span></div><div class="tabs"></div><div id="content"></div><script>
 
 function drawFocus(payload){
     const box=document.getElementById('focusWatch'),f=payload.focus_watchlist;
@@ -6900,7 +6900,10 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
     'use strict';
     if (window.__waxwingHourlyClient) return;
     window.__waxwingHourlyClient = true;
-    var payload = null, box = null, button = null, open = false, showRules = {m60:false, m30:false};
+    var payload = null, box = null, button = null, open = false, showRules = false;
+    var scope = 'mwd-ma20-cross-v1', title = '月周日背 · 突破20日线';
+    var seenKey = 'waxwing-mwd-ma20-seen-v1', delivered = {};
+    var periods = ['月线','周线','日线'];
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
     function two(n){return n<10?'0'+n:String(n);}
     function today() { var d=new Date(new Date().getTime()+28800000);return d.getUTCFullYear()+'-'+two(d.getUTCMonth()+1)+'-'+two(d.getUTCDate()); }
@@ -6914,66 +6917,96 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
         if(date.getUTCFullYear()!==+m[1]||date.getUTCMonth()!==+m[2]-1||date.getUTCDate()!==+m[3])return NaN;
         return date.getTime()-offset*60000;
     }
-    function sources(row) { var a = [], k; for (k in row.sources) if (Object.prototype.hasOwnProperty.call(row.sources,k)) a.push(k); return a.join('＋'); }
-    function timeLabel(value) { return value ? String(value).replace(/-/g,'/').slice(5,16) : '尚未检查'; }
-    function stockLabel(row) { return '<span class="wx-hourly-name">'+esc(row.name)+'</span><span class="wx-hourly-code">'+esc(row.code)+'</span>'; }
-    function growth(code) { return /^30[01]\d{3}$/.test(code); }
-    function byBoardAndTime(a,b) {
-        if (growth(a.code)!==growth(b.code)) return growth(a.code) ? -1 : 1;
-        return newest(a,b);
+    function sources(row) {
+        var labels = [], i;
+        for (i=0; i<periods.length; i++) {
+            if (row.sources[periods[i]]) labels.push(periods[i].charAt(0)+'背');
+        }
+        return labels.join('＋');
+    }
+    function clock(value, session) {
+        var instant = millis(value);
+        if (!isFinite(instant)) return '待核验';
+        var d = new Date(instant + 28800000);
+        var day = d.getUTCFullYear()+'-'+two(d.getUTCMonth()+1)+'-'+two(d.getUTCDate());
+        var prefix = session && session !== day ? day.slice(5).replace('-','/')+' ' : '';
+        return prefix+two(d.getUTCHours())+':'+two(d.getUTCMinutes());
+    }
+    function price(value) {
+        return Number(value).toFixed(5).replace(/(\.\d{2}\d*?)0+$/, '$1');
+    }
+    function stockLabel(row) {
+        return '<span class="wx-hourly-name">'+esc(row.name)+'</span><span class="wx-hourly-code">'+
+            esc(row.code)+' · '+esc(sources(row))+'</span>';
     }
     function newest(a,b) {
-        if(a.confirmed_at!==b.confirmed_at) return a.confirmed_at<b.confirmed_at ? 1 : -1;
-        return a.code===b.code ? 0 : (a.code<b.code ? -1 : 1);
+        var delta = millis(b.confirmed_at) - millis(a.confirmed_at);
+        return delta || (a.code === b.code ? 0 : (a.code < b.code ? -1 : 1));
     }
-    function group(data,weekly) {
-        var key=weekly?'m30':'m60', expanded=showRules[key], date=data.date || '';
-        var title=weekly?'周线与行业共振 · 30分钟底背离':'月周线与行业共振 · 60分钟底背离';
-        var rule=weekly?'检查近 3 个交易日周线或行业共振确认的股票。确认后，当天新触发的 30 分钟底背离才列入。创业板排在前面，同组按确认时间从晚到早排列。':
-            '从月线近 15 个交易日、周线和行业共振近 3 个交易日的正式记录中，筛当天新触发的 60 分钟底背离。同股合并来源，旧背离延续不重复提示。';
-        rule+=" 行业共振以已核验的收盘名单为准，从下一交易日起检查，3 日含观察日。";
-        var ready=!!(date && data.cutoff && data.verified!=null && data.pool_count!=null);
-        var outdated=weekly && ready && data.coverage!=='weekly-all-stocks-v1';
-        var pending=(data.unknown || []).length, rows=[], input=data.visible_events || [], i,r,origin,source;
-        var html='<div class="wx-observation-group"><div class="wx-hourly-head"><h2>'+title+'</h2>'+
-            '<button type="button" class="wx-hourly-text-button" data-hourly-rules="'+key+'" aria-controls="wx-rules-'+key+'" aria-expanded="'+expanded+'">'+(expanded?'收起规则':'查看规则')+'</button></div>';
-        var meta=ready?esc(timeLabel(data.cutoff))+(data.replay?' 收盘复核':' 检查')+' · 已核验 '+esc(data.verified)+' / '+esc(data.pool_count)+' 只':'等待首次核验';
-        if(weekly)meta+=outdated?' · 仅创业板旧记录':' · 创业板优先';
-        if(pending)meta+=' · '+pending+' 只待核验';
-        html+='<p class="wx-hourly-meta">'+meta+'</p><p class="wx-hourly-rules" id="wx-rules-'+key+'" style="display:'+(expanded?'block':'none')+'">'+rule+'</p>';
-        if(ready && !outdated)for(i=0;i<input.length;i++){
-            r=input[i];
-            if(r.scope_version==='classified-pools-today-v2' && String(r.confirmed_at).slice(0,10)===date)rows.push(r);
+    function observations(data) {
+        var input = data.visible_events || [], rows = [], byCode = {}, i, j, r, item, key;
+        for (i=0; i<input.length; i++) {
+            r = input[i];
+            if (!r || r.scope_version !== scope || !/^\d{6}$/.test(r.code) ||
+                r.id !== 'mwd-ma20|'+data.date+'|'+r.code ||
+                String(r.confirmed_at).slice(0,10) !== data.date || !isFinite(millis(r.confirmed_at)) ||
+                !r.sources || !sources(r) || !(Number(r.close)>0 && Number(r.ma20)>0)) continue;
+            item = byCode[r.code];
+            if (!item) {
+                item = {sources:{}};
+                byCode[r.code] = item;
+                rows.push(item);
+            }
+            // Retain the first crossing, even if a later update adds another source.
+            if (!item.confirmed_at || millis(r.confirmed_at) < millis(item.confirmed_at)) {
+                for (key in r) {
+                    if (key !== 'sources' && Object.prototype.hasOwnProperty.call(r,key)) item[key] = r[key];
+                }
+            }
+            for (j=0; j<periods.length; j++) {
+                key = periods[j];
+                if (r.sources[key]) item.sources[key] = r.sources[key];
+            }
         }
-        rows.sort(weekly?byBoardAndTime:newest);
-        if(rows.length)html+='<div class="wx-hourly-signals">';
-        for(i=0;i<rows.length;i++){
-            r=rows[i];origin=r.origin || '历史核验';source=sources(r);
-            if(weekly && growth(r.code))source='创业板 · '+source;
-            html+='<article class="wx-hourly-signal"><div class="wx-hourly-signal-top"><div>'+stockLabel(r)+'</div><span class="wx-hourly-origin'+(origin==='实时观察'?' is-live':'')+'">'+esc(origin)+'</span></div><div class="wx-hourly-signal-foot"><span>'+esc(source)+'提醒后</span><time title="'+esc(r.confirmed_at)+'">'+esc(timeLabel(r.confirmed_at))+' 确认</time></div></article>';
-        }
-        if(rows.length)html+='</div>';
-        else {
-            var empty=outdated?'等待周线全部股票核验':(!ready?'尚无核验结果':(data.verified===0 && data.pool_count>0?'行情待核验':
-                esc(date.replace(/-/g,'/'))+(pending?' 已核验股票中':' ')+'暂无新触发的'+(weekly?'30':'60')+'分钟底背离'));
-            html+='<p class="wx-hourly-empty">'+empty+'</p>';
-        }
-        return html+'</div>';
+        return rows.sort(newest);
+    }
+    function signal(row, day) {
+        var live = row.origin === '实时观察';
+        var timing = '<time title="'+esc(row.confirmed_at)+'">行情 '+clock(row.confirmed_at, day)+'</time>';
+        if (row.observed_at) timing += ' · <time title="'+esc(row.observed_at)+'">核验 '+clock(row.observed_at, day)+'</time>';
+        return '<article class="wx-hourly-signal"><div class="wx-hourly-signal-top"><div>'+stockLabel(row)+
+            '</div><span class="wx-hourly-origin'+(live?' is-live':'')+'">'+(live?'实时观察':'历史核验')+'</span></div>'+
+            '<div class="wx-hourly-signal-foot"><span>观察价 <b>'+price(row.close)+'</b></span>'+
+            '<span>当时 MA20 <b>'+price(row.ma20)+'</b></span></div><div>'+timing+'</div></article>';
     }
     function render() {
         if (!box || !open) return;
-        var data=payload || {};
-        var halfHour=data.weekly30 || {};
-        var compact=(data.visible_events || []).length<2 && (halfHour.visible_events || []).length<2;
-        box.innerHTML='<div class="'+(compact?'wx-observation-pair':'wx-observation-list')+'">'+
-            group(data,false)+group(halfHour,true)+'</div>';
-        var buttons=box.querySelectorAll('[data-hourly-rules]'),i;
-        for(i=0;i<buttons.length;i++)buttons[i].onclick=function(){
-            var key=this.getAttribute('data-hourly-rules');
-            showRules[key]=!showRules[key];
-            this.setAttribute('aria-expanded',String(showRules[key]));
-            this.textContent=showRules[key]?'收起规则':'查看规则';
-            document.getElementById('wx-rules-'+key).style.display=showRules[key]?'block':'none';
+        var data = payload || {}, rows = data.visible_events || [], i;
+        var ready = data.date && data.cutoff && data.verified != null && data.pool_count != null;
+        var pending = typeof data.unknown === 'number' ? data.unknown : (data.unknown || []).length;
+        var rule = data.definition || '月背、周背或日背成立后，昨日收盘价不高于昨日20日均线，今日观察价高于当时20日均线。同股同日只提醒一次。';
+        var meta = ready ? (data.replay?'历史核验 · ':'截至 ')+esc(data.date)+' '+clock(data.cutoff)+
+            ' · 核验 '+esc(data.verified)+' / '+esc(data.pool_count)+' 只 · 突破 '+rows.length+' 只' : '等待首次核验';
+        if (pending) meta += ' · '+esc(pending)+' 只待核验';
+        var html = '<div class="wx-observation-group"><div class="wx-hourly-head"><h2>'+title+'</h2>'+
+            '<button type="button" class="wx-hourly-text-button" data-hourly-rules="ma20" aria-controls="wx-rules-ma20" aria-expanded="'+showRules+'">'+
+            (showRules?'收起规则':'查看规则')+'</button></div><p class="wx-hourly-meta">'+meta+'</p>'+
+            '<p class="wx-hourly-rules" id="wx-rules-ma20" style="display:'+(showRules?'block':'none')+'">'+esc(rule)+'</p>';
+        if (ready && rows.length) {
+            html += '<div class="wx-hourly-signals">';
+            for (i=0; i<rows.length; i++) html += signal(rows[i], data.date);
+            html += '</div>';
+        } else if (ready) {
+            var empty = data.verified===0 && data.pool_count>0 ? '行情待核验' :
+                (pending ? '已核验的股票中暂无突破20日线的记录' : '当日暂无突破20日线的记录');
+            html += '<p class="wx-hourly-empty">'+empty+'</p>';
+        }
+        box.innerHTML = html+'</div>';
+        box.querySelector('[data-hourly-rules]').onclick = function () {
+            showRules = !showRules;
+            this.setAttribute('aria-expanded',String(showRules));
+            this.innerHTML = showRules?'收起规则':'查看规则';
+            document.getElementById('wx-rules-ma20').style.display = showRules?'block':'none';
         };
     }
     function placeTools(){
@@ -7015,10 +7048,11 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
         }
         button=document.getElementById('waxwingHourlyLaunch');
         if(!button){
-            button=document.createElement('button');button.id='waxwingHourlyLaunch';button.type='button';button.appendChild(document.createTextNode('月周线观察 · 60/30分钟'));
+            button=document.createElement('button');button.id='waxwingHourlyLaunch';button.type='button';
             button.className='wx-table-action wx-hourly-launch';button.setAttribute('aria-expanded','false');
             button.setAttribute('aria-controls','waxwingHourlyPanel');
         }
+        button.innerHTML = title;
         if(button.parentNode!==tools)tools.insertBefore(button,tools.firstChild);
         box=document.getElementById('waxwingHourlyPanel');
         if(!box){
@@ -7031,31 +7065,48 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
         button.onclick=function(){open=!open;box.style.display=open?'block':'none';button.setAttribute('aria-expanded',String(open));render();};
     }
     function notify(data) {
-        var rows=(data.visible_events || []).concat(((data.weekly30 || {}).visible_events || []).slice(0).sort(byBoardAndTime)), fresh=[], seen={}, i,r,at,observed,now=new Date().getTime();
-        try {seen=JSON.parse(localStorage.getItem('waxwing-month-week-m60-seen-v1') || '{}');} catch(e){return;}
-        for(i=0;i<rows.length;i++) {
-            r=rows[i];at=millis(r.confirmed_at);observed=millis(r.observed_at);
-            if(r.scope_version==='classified-pools-today-v2' && r.origin==='实时观察' && r.confirmed_at.slice(0,10)===today() && now>=at && now-at<=2700000 && observed>=at && observed<=now && !seen[r.id])fresh.push(r);
+        var rows = data.visible_events, fresh = [], names = [], seen = {}, i, r, at, observed;
+        var now = new Date().getTime(), day = today();
+        button.style.background = '';
+        button.title = '';
+        if (data.replay || data.date !== day || !data.cutoff || data.verified == null || data.pool_count == null) return;
+        try { seen = JSON.parse(localStorage.getItem(seenKey) || '{}') || {}; } catch (e) { return; }
+        for (i=0; i<rows.length; i++) {
+            r = rows[i];
+            at = millis(r.confirmed_at);
+            observed = millis(r.observed_at);
+            if (r.origin==='实时观察' && now>=at && now-at<=2700000 && observed>=at && observed<=now &&
+                !seen[r.id] && !delivered[r.id]) {
+                fresh.push(r);
+                names.push(r.name+' '+r.code+'（'+sources(r)+'）');
+            }
         }
-        if(!fresh.length)return;
-        var names=[];for(i=0;i<fresh.length;i++)names.push((fresh[i].id.indexOf('week-m30|')===0?'30分钟 ':'60分钟 ')+fresh[i].name+' '+fresh[i].code);
-        // Permission follows the site's existing browser notification opt-in.
+        if (!fresh.length) return;
+        button.style.background = '#fff4da';
+        button.title = '新增突破20日线 · '+names.join('、');
         var noticeEnabled = false;
         try { noticeEnabled = location.hostname.toLowerCase()==='waxwingin.github.io' ?
             (typeof d2NotificationEnabled === 'function' && d2NotificationEnabled()) :
             localStorage.getItem('waxwing_private_notice_enabled')==='1'; } catch(e){}
-        button.style.background='#fff4da';button.title='新增：'+names.join('、');
-        if(!noticeEnabled || !window.Notification || Notification.permission!=='granted')return;
+        if (!noticeEnabled || !window.Notification || Notification.permission!=='granted') return;
         try {
-            new Notification('WaXwing · 新触发底背离',{body:names.join('、'),tag:'waxwing-month-week-m60'});
-        } catch(e){return;}
-        for(i=0;i<fresh.length;i++)seen[fresh[i].id]=true;
-        try{localStorage.setItem('waxwing-month-week-m60-seen-v1',JSON.stringify(seen));}catch(e){}
+            new Notification('WaXwing · 突破20日线',{body:names.join('、'),tag:'waxwing-mwd-ma20'});
+        } catch(e) { return; }
+        for (i=0; i<fresh.length; i++) {
+            delivered[fresh[i].id] = true;
+            seen[fresh[i].id] = true;
+        }
+        try { localStorage.setItem(seenKey, JSON.stringify(seen)); } catch(e){}
     }
-    window.waxwingHourlyUpdate=function(data){
-        if(!data || data.schema!=='month-week-hourly-observation-v1')return;
-        if(payload && millis(data.generated_at)<millis(payload.generated_at))return;
-        payload=data;mount();render();if(button)notify(data);
+    window.waxwingHourlyUpdate = function (data) {
+        if (!data || data.schema!=='month-week-hourly-observation-v1' || data.scope_version!==scope) return;
+        if (payload && (data.date<payload.date || millis(data.generated_at)<millis(payload.generated_at))) return;
+        payload = {visible_events: observations(data), date:data.date, cutoff:data.cutoff, replay:data.replay,
+            generated_at:data.generated_at, pool_count:data.pool_count, verified:data.verified,
+            unknown:data.unknown, definition:data.definition};
+        mount();
+        render();
+        if (button) notify(payload);
     };
     function refresh(){
         mount();
