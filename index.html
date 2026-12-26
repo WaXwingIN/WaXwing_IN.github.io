@@ -6997,6 +6997,31 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
         }
         return group.rows.sort(newest);
     }
+    // The compact close archive omits delivery IDs, scope and origin. Keep
+    // validation and normalization separate from the actual notification feed.
+    function archivedObservations(entry) {
+        var rows = entry.actual || [], out = [], i, j, r, item, label, quote, observed;
+        for (i=0; i<rows.length; i++) {
+            r = rows[i];
+            if (!r || !/^\d{6}$/.test(r.code) || !r.sources ||
+                (r.origin && r.origin!=='实时观察') || (r.scope_version && r.scope_version!==scope) ||
+                (r.id && r.id!=='mwd-ma20|'+entry.date+'|'+r.code) ||
+                String(r.confirmed_at).slice(0,10)!==entry.date || String(r.observed_at).slice(0,10)!==entry.date ||
+                !(r.close>0 && r.ma20>0)) continue;
+            quote = millis(r.confirmed_at);
+            observed = millis(r.observed_at);
+            if (!(observed>=quote)) continue;
+            item = {name:r.name,code:r.code,sources:{},origin:'实时观察',evidence:r.evidence,close:r.close,
+                ma20:r.ma20,high:r.high,since:r.since,triggered_at:r.triggered_at,
+                confirmed_at:r.confirmed_at,observed_at:r.observed_at};
+            for (j=0; j<periods.length; j++) {
+                label = periods[j];
+                item.sources[label] = r.sources[label] || r.sources[label.charAt(0)+'背'];
+            }
+            if (sources(item)) out.push(item);
+        }
+        return out;
+    }
     function prepareHistory(simulation) {
         if (!simulation || simulation.version!=='ma20-simulation-v1') return null;
         return simulation;
@@ -7011,19 +7036,29 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
     function systemTime(row, day) {
         return '系统触发 '+clock(row.triggered_at || row.observed_at, day, true);
     }
+    function intervalDetail(row, day) {
+        if (row.evidence!=='interval_high') return '';
+        return '短暂突破后回落 · '+clock(row.since,day,true)+' 至 '+clock(row.confirmed_at,day,true)+
+            ' · 最高价 '+price(row.high);
+    }
+    function quoteTiming(row, day) {
+        var lag = millis(row.observed_at)-millis(row.confirmed_at);
+        return '行情 '+clock(row.confirmed_at,day,true)+' · 核验 '+clock(row.observed_at,day,true)+
+            (row.origin==='实时观察' && lag>=0?' · 行情至核验 '+Math.round(lag/100)/10+' 秒':'');
+    }
     function eventDetail(row, day) {
         if (!row) return '';
         var timing = row.origin==='实时观察' ? '<b>'+systemTime(row, day)+'</b> · ' : '历史核验 · 未实发 · ';
-        timing += '行情 '+clock(row.confirmed_at,day,true);
+        if (row.evidence==='interval_high') timing += intervalDetail(row,day)+' · ';
+        timing += quoteTiming(row,day);
         if (row.origin==='实时观察') timing += ' · 观察价 '+price(row.close)+' · 当时 MA20 '+price(row.ma20);
-        if (row.observed_at) timing += ' · 核验 '+clock(row.observed_at,day,true);
         return '<div class="wx-hourly-detail">'+timing+'</div>';
     }
     function liveResults(data) {
         if (!data.date || !data.cutoff) return '<p class="wx-hourly-empty">等待首次核验</p>';
         var rows = data.visible_events, i, row, live;
         var pending = Math.max(data.pool_count-data.verified, (data.unknown || []).length || 0);
-        var html = '<p class="wx-hourly-meta">截至 '+esc(data.date)+' '+clock(data.cutoff)+' · 核验 '+
+        var html = '<p class="wx-hourly-meta">截至 '+esc(data.date)+' '+clock(data.cutoff,data.date,true)+' · 核验 '+
             esc(data.verified)+' / '+esc(data.pool_count)+' 只 · 突破 '+rows.length+' 只'+
             (pending?' · '+pending+' 只待核验':'')+'</p>';
         if (!rows.length) return html+'<p class="wx-hourly-empty">'+(pending?'行情待核验':'暂无突破20日线的记录')+'</p>';
@@ -7033,9 +7068,10 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
             live = row.origin === '实时观察';
             html += '<article class="wx-hourly-signal"><div class="wx-hourly-signal-top"><div>'+stockLabel(row)+
                 '</div><div class="wx-hourly-time"><strong>'+(live?systemTime(row,data.date):'历史核验 · 未实发')+'</strong></div></div>'+
+                (row.evidence==='interval_high'?'<div class="wx-hourly-detail"><b>'+intervalDetail(row,data.date)+'</b></div>':'')+
                 '<div class="wx-hourly-signal-foot"><span>观察价 <b>'+price(row.close)+'</b></span>'+
                 '<span>当时 MA20 <b>'+price(row.ma20)+'</b></span></div>'+
-                '<div class="wx-hourly-detail">行情 '+clock(row.confirmed_at,data.date,true)+' · 核验 '+clock(row.observed_at,data.date,true)+'</div></article>';
+                '<div class="wx-hourly-detail">'+quoteTiming(row,data.date)+'</div></article>';
         }
         return html+'</div>';
     }
@@ -7045,19 +7081,19 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
         return a.code===b.code?0:(a.code<b.code?-1:1);
     }
     function reviewDay(entry, data) {
-        var day = {date:entry.date, entry:entry, before:[], after:[], extra:[], total:0,
+        var day = {date:entry.date, entry:entry, fast:entry.mode==='fast', before:[], after:[], extra:[], total:0,
             hits:0, misses:0, pending:0, above:0, unchecked:0};
         var byCode = {}, i, row;
-        function add(input, group) {
+        function add(input, group, archived) {
             var j,k,r,item,src;
             for (j=0; input && j<input.length; j++) {
                 r = input[j];
                 if (!r || !/^\d{6}$/.test(r.code)) continue;
                 item = byCode[r.code];
                 if (!item) {
-                    item = {code:r.code, name:r.name, sources:{}, group:group};
+                    item = {code:r.code, name:r.name, sources:{}, group:archived?'before':group, fast:day.fast};
                     byCode[r.code] = item;
-                    day[group].push(item);
+                    day[item.group].push(item);
                     day.total++;
                 }
                 for (k=0; k<periods.length; k++) {
@@ -7066,7 +7102,8 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
                 }
                 if (!item.name && r.name) item.name = r.name;
                 if (group==='extra') {
-                    item.event = r;
+                    if (!item.event || (r.origin==='实时观察' && (item.event.origin!=='实时观察' ||
+                        millis(r.observed_at)<millis(item.event.observed_at)))) item.event = r;
                     if (r.origin==='历史核验' && clock(r.confirmed_at)==='15:00' && !item.eod_close) {
                         item.eod_close = r.close;
                         item.eod_ma20 = r.ma20;
@@ -7085,7 +7122,7 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
                 }
                 if (r.eod_close!=null) item.eod_close = r.eod_close;
                 if (r.eod_ma20!=null) item.eod_ma20 = r.eod_ma20;
-                if (group==='before' && r.time && (!item.time || r.time<item.time)) {
+                if (!day.fast && group==='before' && r.time && (!item.time || r.time<item.time)) {
                     item.time = r.time;
                     item.close = r.close;
                     item.ma20 = r.ma20;
@@ -7096,12 +7133,17 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
         add(entry.rows,'before');
         add(entry.missed,'before');
         add(entry.after_close,'after');
+        // The archive is display-only. Never move these events into the live notification feed.
+        if (day.fast) add(archivedObservations(entry),'extra',true);
         if (entry.date===data.date) add(data.visible_events,'extra');
         day.before.sort(byCross);
         day.after.sort(byCross);
         for (i=0; i<day.before.length; i++) {
             row = day.before[i];
-            if (row.sampling_unknown) day.pending++;
+            if (day.fast) {
+                if (row.event && row.event.origin==='实时观察') day.hits++;
+                else day.misses++;
+            } else if (row.sampling_unknown) day.pending++;
             else if (row.time) day.hits++;
             else day.misses++;
         }
@@ -7121,16 +7163,18 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
         if (!row.first_cross && row.resolution==='日高' && row.high>0) crossing = '最高价 '+price(row.high);
         var status = row.above==null?'收盘待核验':row.above?'收盘站上':'收盘回落';
         var detail;
-        if (row.group==='after') detail = '盘后入选 · 不参与盘中模拟';
+        if (row.group==='after') detail = row.fast?'盘后入选 · 当日仅复盘':'盘后入选 · 不参与盘中模拟';
         else if (row.group==='extra') detail = '同日系统记录 · 盘前资格待核验';
+        else if (row.fast) detail = row.event && row.event.origin==='实时观察'?'':'无触发记录';
         else if (row.sampling_unknown) detail = '定时检查待核验';
         else if (!row.time) detail = '计划检查未命中';
         else detail = '模拟触发 <b>'+esc(row.time)+'</b> · 检查价 '+price(row.close)+' · 当时 MA20 '+price(row.ma20);
-        if (row.first_limit) detail += ' · 首次触板 '+esc(row.first_limit);
+        if (row.first_limit) detail += (detail?' · ':'')+'首次触板 '+esc(row.first_limit);
         return '<article class="wx-hourly-signal"><div class="wx-hourly-signal-top"><div>'+stockLabel(row)+
             '</div><div class="wx-hourly-time"><strong>'+primary+'</strong>'+
             (row.resolution?'<span class="wx-hourly-origin">'+esc(row.resolution)+'</span> ':'')+crossing+'</div></div>'+
-            '<div class="wx-hourly-detail">'+detail+'</div><div class="wx-hourly-signal-foot"><span>收盘价 <b>'+price(row.eod_close)+
+            (detail?'<div class="wx-hourly-detail">'+detail+'</div>':'')+
+            '<div class="wx-hourly-signal-foot"><span>收盘价 <b>'+price(row.eod_close)+
             '</b></span><span>收盘 MA20 <b>'+price(row.eod_ma20)+'</b></span><span class="wx-hourly-origin'+
             (row.above?' is-live':'')+'">'+status+'</span></div>'+eventDetail(row.event,day)+'</article>';
     }
@@ -7153,11 +7197,12 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
         var html = '<h3 class="wx-ma20-summary">'+heading+'</h3>'+
             '<p class="wx-hourly-meta">盘前已有 '+day.before.length+' 只 · 盘后新增 '+day.after.length+
             ' 只'+(day.extra.length?' · 同日补充 '+day.extra.length+' 只':'')+
-            '。收盘状态和定时检查结果仅作标注，全部越线股票均列出。历史模拟未实际推送。</p>';
+            '。全部越线股票均列出。'+(day.fast?'系统触发仅按实际记录标注，无记录时无法确认是否触发。':'旧排程模拟未实际推送。')+'</p>';
         if (!known) html += '<p class="wx-hourly-meta">全天复盘数据待核验</p>';
         if (known || day.before.length) {
-            html += '<h3 class="wx-ma20-summary">开盘前已入选 · '+coverage+' · 模拟命中 '+day.hits+
-                ' 只 · 检查未命中 '+day.misses+' 只'+(day.pending?' · 定时检查待核验 '+day.pending+' 只':'')+'</h3>';
+            var checks = day.fast ? '系统触发 '+day.hits+' 只 · 无触发记录 '+day.misses+' 只' :
+                '模拟命中 '+day.hits+' 只 · 检查未命中 '+day.misses+' 只'+(day.pending?' · 定时检查待核验 '+day.pending+' 只':'');
+            html += '<h3 class="wx-ma20-summary">开盘前已入选 · '+coverage+' · '+checks+'</h3>';
             if (entry.pool_count>entry.verified) html += '<p class="wx-hourly-meta">'+(entry.pool_count-entry.verified)+' 只行情待核验</p>';
             html += cards(day.before,day.date);
         }
@@ -7165,7 +7210,7 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
         if (day.after.length || entry.after_close_count!=null) {
             var afterCoverage = entry.after_close_count!=null ? ' · 核验 '+
                 (entry.after_close_count-(entry.after_close_unknown || 0))+' / '+esc(entry.after_close_count) : '';
-            html += '<h3 class="wx-ma20-summary">盘后入选 · 不参与盘中模拟'+afterCoverage+'</h3>'+cards(day.after,day.date);
+            html += '<h3 class="wx-ma20-summary">盘后入选 · '+(day.fast?'当日仅复盘':'不参与盘中模拟')+afterCoverage+'</h3>'+cards(day.after,day.date);
         }
         if (day.extra.length) html += '<h3 class="wx-ma20-summary">当日补充记录 · '+day.extra.length+' 只</h3>'+cards(day.extra,day.date);
         return html;
@@ -7173,50 +7218,59 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
     function closedSession(data) {
         return data.date && (data.date<today() || (isFinite(millis(data.cutoff)) && clock(data.cutoff)>='15:00'));
     }
-    function results(data, days) {
+    function results(data, days, view) {
         var selected, sameDay, i, entry, html = '', options = '', views = [];
+        var closed = closedSession(data);
+        if (!historyOpen && data.date && !closed && (!days.length || days[0].date<=data.date)) return liveResults(data);
         for (i=0; i<days.length; i++) {
             entry = reviewDay(days[i],data);
             views.push(entry);
             if (entry.date===data.date) sameDay = entry;
             if (entry.date===selectedDay) selected = entry;
         }
-        var closed = closedSession(data);
         if (closed && !sameDay && (!views.length || data.date>views[0].date)) {
             sameDay = reviewDay({date:data.date},data);
             views.unshift(sameDay);
         }
         if (!historyOpen) {
-            if (views.length && (!data.date || views[0].date>data.date)) return review(views[0]);
-            if (sameDay && closed) return review(sameDay);
-            return liveResults(data);
+            if (views.length && (!data.date || views[0].date>data.date)) view.day = views[0];
+            else if (sameDay && closed) view.day = sameDay;
+            return view.day ? review(view.day) : liveResults(data);
         }
         selected = selected || views[0];
-        if (!selected) return '<p class="wx-hourly-empty">历史模拟待核验</p>';
+        if (!selected) return '<p class="wx-hourly-empty">历史复盘待核验</p>';
+        view.day = selected;
         for (i=0; i<views.length; i++) {
             entry = views[i];
             options += '<option value="'+esc(entry.date)+'"'+(entry===selected?' selected':'')+'>'+esc(entry.date)+
                 (entry.entry.rows || entry.entry.missed?' · 越线 '+entry.total+' 只':' · 复盘待核验')+'</option>';
         }
-        html += '<label class="wx-ma20-date">模拟日期 <select id="wx-ma20-date">'+options+'</select></label>';
+        html += '<label class="wx-ma20-date">复盘日期 <select id="wx-ma20-date">'+options+'</select></label>';
         return html+review(selected);
     }
     function render() {
         if (!box || !open) return;
         var data = payload || {}, simulation = data.simulation || savedHistory || {}, days = simulation.days || [];
-        var rule = data.definition || '昨日收盘价不高于昨日20日均线，今日观察价高于当时20日均线。同股同日只提醒一次。';
-        rule = rule.replace('历史核验只看收盘，无法还原盘中首次突破时间。','盘后入选的股票只做复盘，不参与当日盘中模拟。系统触发指首次检查命中时间，桌面通知会受页面刷新和权限影响。');
-        if ((historyOpen || closedSession(data) || !data.date || (days.length && days[0].date>data.date)) && simulation.definition) rule = simulation.definition;
+        var view = {}, content = results(data,days,view);
+        var oldSchedule = view.day && !view.day.fast && (view.day.entry.rows || view.day.entry.missed);
+        var rule = data.definition || '昨日收盘价不高于昨日20日均线，今日突破动态20日均线即提醒。同股同日只提醒一次。';
+        var intro = '北京时间 09:30–11:30、13:00–15:00 云端约每 5 秒检查一次，非逐笔监测。行情、网络和页面刷新会带来延迟。';
+        if (oldSchedule) {
+            intro = '旧排程模拟 · 按当时的检查时刻回放，模拟触发时间仅供复盘。';
+            rule = simulation.definition || '仅模拟盘前已入选的股票，按原排程检查。';
+            if (simulation.slots && simulation.slots.length) rule += ' 旧排程检查时刻 '+simulation.slots.join('、')+'。';
+        } else {
+            rule += ' 短暂突破后回落由相邻两次有效行情间的最高价变化确认，无法确定区间内首次突破的准确时间。系统触发时间与桌面通知到达时间可能不同。';
+        }
         rule += ' 每个交易日独立核验。分时越线分钟指最早可见的线上分钟样本，实际首次越线可能更早。首次触板依据分笔记录。';
-        if (simulation.slots && simulation.slots.length) rule += ' 检查时刻 '+simulation.slots.join('、')+'。';
         var html = '<div class="wx-observation-group"><div class="wx-hourly-head"><h2>'+title+'</h2>'+
             '<button type="button" class="wx-hourly-text-button" data-hourly-rules="ma20" aria-controls="wx-rules-ma20" aria-expanded="'+showRules+'">'+
             (showRules?'收起规则':'查看规则')+'</button></div>'+
-            '<p class="wx-hourly-meta">北京时间 10:03 首轮定时检查，非逐笔监测。模拟触发时间按检查时刻计算。</p>'+
+            '<p class="wx-hourly-meta">'+intro+'</p>'+
             '<p class="wx-hourly-rules" id="wx-rules-ma20" style="display:'+(showRules?'block':'none')+'">'+esc(rule)+'</p>'+
             '<div class="wx-ma20-tabs"><button type="button" data-ma20-view="latest" aria-pressed="'+(!historyOpen)+'">最新观察</button>'+
-            '<button type="button" data-ma20-view="history" aria-pressed="'+historyOpen+'">历史模拟</button></div>';
-        box.innerHTML = html+results(data, days)+'</div>';
+            '<button type="button" data-ma20-view="history" aria-pressed="'+historyOpen+'">历史复盘</button></div>';
+        box.innerHTML = html+content+'</div>';
         box.querySelector('[data-ma20-view="latest"]').onclick = function () {historyOpen=false;render();};
         box.querySelector('[data-ma20-view="history"]').onclick = function () {historyOpen=true;render();};
         var selector = document.getElementById('wx-ma20-date');
@@ -7297,7 +7351,8 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
             if (r.origin==='实时观察' && now>=at && now-at<=2700000 && observed>=at && observed<=now &&
                 !seen[r.id] && !delivered[r.id]) {
                 fresh.push(r);
-                names.push(r.name+' '+r.code+'（'+sources(r)+'）'+systemTime(r,day));
+                names.push(r.name+' '+r.code+'（'+sources(r)+'）'+systemTime(r,day)+
+                    (r.evidence==='interval_high'?' · '+intervalDetail(r,day)+' · 观察价 '+price(r.close)+' · MA20 '+price(r.ma20):''));
             }
         }
         if (!fresh.length) return;
@@ -7335,14 +7390,16 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
     };
     // A tab left open through the close can have yesterday's embedded history.
     // Re-read just the data block from the same published page, never execute its scripts.
-    var historyRequestDay='', historyAttempts=0;
+    var historyRequestDay='', historyAttempts=0, lastReview=0;
     function refreshReview(){
         if (!open || !payload || !payload.replay || !closedSession(payload) || payload.simulation) return;
         var day=payload.date, latest=savedHistory && savedHistory.days && savedHistory.days[0];
         if ((latest && latest.date>=day) || !/^https?:$/.test(location.protocol)) return;
-        if (historyRequestDay!==day) {historyRequestDay=day;historyAttempts=0;}
-        if (historyAttempts>=3) return;
+        if (historyRequestDay!==day) {historyRequestDay=day;historyAttempts=0;lastReview=0;}
+        var now = new Date().getTime();
+        if (historyAttempts>=3 || (now>=lastReview && now-lastReview<30000)) return;
         historyAttempts++;
+        lastReview=now;
         var xhr=new XMLHttpRequest();
         xhr.open('GET',location.pathname+'?ma20_review='+encodeURIComponent(day)+'&t='+new Date().getTime(),true);
         xhr.onreadystatechange=function(){
@@ -7374,7 +7431,20 @@ style.textContent+='.d2-proximity-item .d2-ai-application,.d2-history-minute-car
         };
         xhr.send(null);
     }
-    refresh();setInterval(refresh,30000);
+    function fastWindow(now) {
+        var d = new Date(now+28800000), weekday = d.getUTCDay();
+        var minute = d.getUTCHours()*60+d.getUTCMinutes();
+        return weekday>0 && weekday<6 && ((minute>=570 && minute<=690) || (minute>=780 && minute<=900));
+    }
+    var lastPoll = new Date().getTime();
+    refresh();
+    if (location.hostname.toLowerCase()==='waxwingin.github.io') setInterval(refresh,30000);
+    else setInterval(function () {
+        var now = new Date().getTime();
+        if (!fastWindow(now) && now>=lastPoll && now-lastPoll<30000) return;
+        lastPoll = now;
+        refresh();
+    },5000);
 }());
 </script><script data-waxwing-signal-feed="1">/* Public observed reminders, independent of full Pages builds. No account writes. */
 (function () {
