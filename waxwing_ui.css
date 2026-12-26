@@ -30,9 +30,8 @@
 .wx-ma20-tabs{display:inline-block;vertical-align:middle;margin:0 12px 10px 0}
 .wx-hourly-panel .wx-ma20-tabs button,.wx-hourly-panel .wx-ma20-date select{box-sizing:border-box;width:auto;min-height:36px;margin:0 8px 0 0;padding:6px 12px;background:#fff;color:#203247;border:1px solid #ccd5e1;border-radius:7px;font:inherit;line-height:20px;cursor:pointer}
 .wx-hourly-panel .wx-ma20-tabs button[aria-pressed=true]{background:#2563eb;color:#fff;border-color:#2563eb}
-.wx-ma20-filters{margin:0 0 12px;border-bottom:1px solid #dce5ee}
-.wx-hourly-panel .wx-ma20-filters button{width:auto;min-height:36px;margin:0 12px -1px 0;padding:6px 2px;background:transparent;color:#64758a;border:0;border-bottom:2px solid transparent;border-radius:0;font:inherit;font-size:13px;cursor:pointer}
-.wx-hourly-panel .wx-ma20-filters button[aria-pressed=true]{color:#1d4ed8;border-bottom-color:#2563eb;font-weight:600}
+.wx-hourly-panel .wx-ma20-summary{margin:4px 0 12px;color:#203247;font-size:15px;font-weight:600;line-height:1.6}
+.wx-hourly-panel .wx-hourly-signal-foot,.wx-hourly-panel .wx-hourly-signal-top{flex-wrap:wrap}
 .wx-hourly-panel .wx-ma20-date{display:inline-block;margin:0 0 10px;vertical-align:middle;font-size:13px;color:#64758a}
 .wx-hourly-panel .wx-ma20-date select{margin-left:4px}
 .wx-hourly-time{text-align:right;font-variant-numeric:tabular-nums}
