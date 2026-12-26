@@ -27,6 +27,18 @@
 .wx-hourly-signal-foot{margin-top:14px;padding-top:10px;border-top:1px solid #edf1f6;color:#64758a;font-size:12px;line-height:1.7}
 .wx-hourly-signal-foot time{color:#203247;white-space:nowrap}
 .wx-hourly-panel .wx-hourly-empty{margin:0;padding:16px 12px;background:#f5f8fc;border-radius:7px;color:#64758a;text-align:center;font-size:13px}
+.wx-ma20-tabs{display:inline-block;vertical-align:middle;margin:0 12px 10px 0}
+.wx-hourly-panel .wx-ma20-tabs button,.wx-hourly-panel .wx-ma20-date select{box-sizing:border-box;width:auto;min-height:36px;margin:0 8px 0 0;padding:6px 12px;background:#fff;color:#203247;border:1px solid #ccd5e1;border-radius:7px;font:inherit;line-height:20px;cursor:pointer}
+.wx-hourly-panel .wx-ma20-tabs button[aria-pressed=true]{background:#2563eb;color:#fff;border-color:#2563eb}
+.wx-ma20-filters{margin:0 0 12px;border-bottom:1px solid #dce5ee}
+.wx-hourly-panel .wx-ma20-filters button{width:auto;min-height:36px;margin:0 12px -1px 0;padding:6px 2px;background:transparent;color:#64758a;border:0;border-bottom:2px solid transparent;border-radius:0;font:inherit;font-size:13px;cursor:pointer}
+.wx-hourly-panel .wx-ma20-filters button[aria-pressed=true]{color:#1d4ed8;border-bottom-color:#2563eb;font-weight:600}
+.wx-hourly-panel .wx-ma20-date{display:inline-block;margin:0 0 10px;vertical-align:middle;font-size:13px;color:#64758a}
+.wx-hourly-panel .wx-ma20-date select{margin-left:4px}
+.wx-hourly-time{text-align:right;font-variant-numeric:tabular-nums}
+.wx-hourly-time strong{display:block;color:#1d4ed8;font-size:15px;font-weight:600}
+.wx-hourly-detail{margin-top:4px;color:#64758a;font-size:12px;font-variant-numeric:tabular-nums}
+.wx-hourly-detail time{white-space:nowrap}
 @media(max-width:820px){.wx-observation-pair{display:block}}
 @media(max-width:700px){.wx-hourly-signals{grid-template-columns:minmax(0,1fr)}.wx-observation-group,.wx-hourly-signal{padding:12px}.wx-hourly-panel .wx-observation-group .wx-hourly-head h2{font-size:17px}.wx-hourly-head{gap:6px;flex-wrap:wrap}}
 @media(max-width:480px){#waxwingObservationTools .wx-table-action{width:100%;margin-right:0;text-align:left}#waxwingHourlyLaunch:after{float:right;margin-top:5px}.wx-review-arrow{float:right}}
