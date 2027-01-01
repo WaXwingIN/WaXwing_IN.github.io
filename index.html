@@ -5832,14 +5832,17 @@ function installModelSectorFilter(content,id,state){
         const title=card.querySelector('.d2-stock-title,b'),match=title?.textContent.match(/(?:^|\D)(\d{6})(?:\D|$)/);if(!match)return;
         addIndustry(card,title,match[1],true);
     });
-    const groups=new Map();records.forEach(r=>{if(!groups.has(r.sector))groups.set(r.sector,new Set());groups.get(r.sector).add(r.code)});
+    // The separate 60-minute replay table has its own dates. Keep its labels
+    // and filtering without including its rows in the reminder counts.
+    const reminderRecords=id==='sixty_minute_macd'?records.filter(r=>!r.row.hasAttribute('data-replay-date')):records;
+    const groups=new Map();reminderRecords.forEach(r=>{if(!groups.has(r.sector))groups.set(r.sector,new Set());groups.get(r.sector).add(r.code)});
     const selected=state.modelSector||'all',bar=document.createElement('div');bar.className='daily-filters model-sector-controls';
     const special=name=>name==='ETF'?1:name==='未分类'?2:0;
     const compare=(a,b)=>special(a)-special(b)||
         (!special(a)&&state.modelSectorSort==='count'?(groups.get(b)?.size||0)-(groups.get(a)?.size||0):0)||a.localeCompare(b,'zh-CN');
     const names=[...groups.keys()].sort((a,b)=>state.modelSectorSort==='count'?compare(a,b):a==='未分类'?1:b==='未分类'?-1:a.localeCompare(b,'zh-CN'));
     if(selected!=='all'&&!groups.has(selected))names.push(selected);
-    bar.innerHTML=`<label>一级行业 <select data-model-sector><option value="all">全部一级行业</option>${names.map(n=>`<option value="${safe(n)}"${n===selected?' selected':''}>${safe(n)}（${groups.get(n)?.size||0}只）</option>`).join('')}</select></label>${secondaryIndustryControl(records,selected,state.modelSecondary,'data-model-secondary')}<label>排序 <select data-model-sector-sort title="按当前日期和筛选范围内的去重股票数排列行业；同行业保留原顺序；资金流模式按所示日期净流入额排序"><option value="default"${!['count','funds','funds_latest'].includes(state.modelSectorSort)?' selected':''}>默认顺序</option><option value="count"${state.modelSectorSort==='count'?' selected':''}>行业股票数从多到少</option>${fundsEnabled?`<option value="funds"${state.modelSectorSort==='funds'?' selected':''}>提醒当日主力净流入额从多到少</option><option value="funds_latest"${state.modelSectorSort==='funds_latest'?' selected':''}>最新交易日净流入（观察）</option>`:''}</select></label>`;
+    bar.innerHTML=`<label>一级行业 <select data-model-sector><option value="all">全部一级行业</option>${names.map(n=>`<option value="${safe(n)}"${n===selected?' selected':''}>${safe(n)}（${groups.get(n)?.size||0}只）</option>`).join('')}</select></label>${secondaryIndustryControl(reminderRecords,selected,state.modelSecondary,'data-model-secondary')}<label>排序 <select data-model-sector-sort title="按当前日期和筛选范围内的去重股票数排列行业；同行业保留原顺序；资金流模式按所示日期净流入额排序"><option value="default"${!['count','funds','funds_latest'].includes(state.modelSectorSort)?' selected':''}>默认顺序</option><option value="count"${state.modelSectorSort==='count'?' selected':''}>行业股票数从多到少</option>${fundsEnabled?`<option value="funds"${state.modelSectorSort==='funds'?' selected':''}>提醒当日主力净流入额从多到少</option><option value="funds_latest"${state.modelSectorSort==='funds_latest'?' selected':''}>最新交易日净流入（观察）</option>`:''}</select></label>`;
     records.forEach(r=>{r.row.hidden=!industryMatches(r,selected,state.modelSecondary)});
     if(fundSort){
         records.forEach(record=>{const match=record.row.textContent.match(/20\d{2}[\/-]\d{2}[\/-]\d{2}/);record.flowDate=!latestFunds&&requested==='all'?(match?match[0].replace(/\//g,'-'):'unknown'):flowDate});
