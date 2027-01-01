@@ -2714,8 +2714,8 @@ function d2BottomReminderType(event){
     return event.d2_source==='daily_kdj'?'旧版提醒':'提醒类型待核验';
 }
 function d2BottomCard(event){
-    const reminder=event.reminders[0],mapping=dailyExtra.stockSectorMap?.[event.code];
-    return `<article class="d2-proximity-item d2-bottom-card"><span class="d2-routing-badge manual">日线底分型 · 已收盘确认</span><b class="d2-stock-title">${safe(event.name)} ${safe(event.code)}</b>${mapping?`<small class="model-stock-sector">申万一级：${safe(mapping.name)}</small>`:''}<dl class="d2-bottom-facts"><div><dt>底分型低点日</dt><dd><time>${safe(formatDate(event.fractal.fractal_date))}</time></dd></div><div><dt>底分型确认时间</dt><dd class="d2-bottom-confirmed"><time>${safe(formatDateTime(event.trigger_at).slice(0,16))}</time></dd></div><div><dt>最近D2提醒日期</dt><dd><time>${safe(formatDate(reminder.d2_trigger_at))}</time></dd></div><div><dt>D2提醒类型</dt><dd>${safe(d2BottomReminderType(reminder))}</dd></div></dl></article>`;
+    const reminder=event.reminders[0];
+    return `<article class="d2-proximity-item d2-bottom-card"><span class="d2-routing-badge manual">日线底分型 · 已收盘确认</span><b class="d2-stock-title">${safe(event.name)} ${safe(event.code)}</b><dl class="d2-bottom-facts"><div><dt>底分型低点日</dt><dd><time>${safe(formatDate(event.fractal.fractal_date))}</time></dd></div><div><dt>底分型确认时间</dt><dd class="d2-bottom-confirmed"><time>${safe(formatDateTime(event.trigger_at).slice(0,16))}</time></dd></div><div><dt>最近D2提醒日期</dt><dd><time>${safe(formatDate(reminder.d2_trigger_at))}</time></dd></div><div><dt>D2提醒类型</dt><dd>${safe(d2BottomReminderType(reminder))}</dd></div></dl></article>`;
 }
 function d2BottomPanel(state){
     const events=d2BottomGroups(),latest=m30CurrentTradingDate(),dates=[...new Set([latest,...events.map(e=>e.trigger_at.slice(0,10))])].sort().reverse();
@@ -3337,15 +3337,10 @@ function modelHistoryDisplayRows(rows,state,through,dateOf=row=>row.triggered_at
 }
 function modelSectorAccept(state,row){
     const selected=state.modelSector||'all';
-    if(selected==='all')return true;
+    if(selected==='all'&&(!state.modelSecondary||state.modelSecondary==='all'))return true;
     const stock=row?.row||row,code=String(stock?.code||stock?.['代码']||'').padStart(6,'0');
-    const mapping=dailyExtra.stockSectorMap||dailyExtra.legacyModelHistory?.sectors||{};
-    const name=String(stock?.name||stock?.['名称']||'');
-    if(typeof activeDaily!=='undefined'&&['daily_macd','weekly_consolidation_first','monthly_consolidation_first'].includes(activeDaily)){
-        const classified=dailyExtra.divergenceIndustries?.[code];
-        if(classified&&!/ETF/i.test(name))return classified[1]===selected;
-    }
-    return (mapping[code]?.name||(/ETF/i.test(name)?'ETF':'未分类'))===selected;
+    const industry=stockIndustry(code,stock?.name||stock?.['名称']);
+    return industryMatches(industry,selected,state.modelSecondary);
 }
 function recordDisplayedReminders(state,rows,evidenceOf=null){
     state.displayedAlertCount=reminderStockCount(evidenceOf?rows.filter(row=>shortCycleConditionState(evidenceOf(row)).appeared):rows);
@@ -4957,12 +4952,12 @@ function stockLookupTargetId(model){
 function configureStockLookupTarget(target,code,date,origin=''){
     const state=stateFor(target),day=dateKey(date),iso=day.length===8?`${day.slice(0,4)}-${day.slice(4,6)}-${day.slice(6,8)}`:'';
     Object.assign(state,{focusCode:String(code).padStart(6,'0'),focusDate:day,date:day,shortCycleFilter:'all',detailCode:null});
-    state.focusOrigin=origin;
+    state.focusOrigin=origin;state.modelSector='all';state.modelSecondary='all';
     if(target==='holding_pool')Object.assign(state,{holdingSection:origin==='模拟试算'?'simulation':'history',holdingStatus:'all',holdingModel:'all'});
     if(target==='second'){
-        Object.assign(state,{secondDate:day,secondSector:'all',secondPage:0,secondLocateCode:state.focusCode,secondDetailCode:null});
+        Object.assign(state,{secondDate:day,secondSector:'all',secondSecondary:'all',secondPage:0,secondLocateCode:state.focusCode,secondDetailCode:null});
     }
-    if(target==='legacy_history')Object.assign(state,{legacyQuery:String(code),legacyDate:iso,legacyModel:'all',legacyDetail:null});
+    if(target==='legacy_history')Object.assign(state,{legacyQuery:String(code),legacyDate:iso,legacyModel:'all',legacySector:'all',legacySecondary:'all',legacyDetail:null});
     if(target==='m30_first')state.m30SignalDate=iso;
     if(['weekly_first','weekly_consolidation_first'].includes(target))state.weeklySignalDate=iso;
     if(target==='monthly_consolidation_first'){state.monthlySignalDate=iso===dailyExtra.monthlyConsolidationFirst?.daily_date?'latest':iso;state.monthlyDetailCode=null;state.monthlyDetailKey=null}
@@ -4974,7 +4969,6 @@ function configureStockLookupTarget(target,code,date,origin=''){
     }
     if(target==='d2_alert'){
         state.d2Section='alerts';state.alertDate=iso;state.d2AlertForceOpen=false;
-        if(origin==='板块背离')state.modelSector='all';
     }
     return state;
 }
@@ -5010,25 +5004,50 @@ function stockLookupPlanEvidence(candidate){
     return `<details><summary>查看信号与筛选依据</summary><p>来源：${safe(candidate.origin)}；确认时间：${safe(candidate.signal_at)}。</p><p>${safe(candidate.selection_basis)}。</p><p>信号档案参考价：${safe(candidate.signal_price)}；${safe(candidate.reference_date)}收盘参考价：${safe(candidate.reference_price)}。</p>${items?`<ul>${items}</ul>`:''}${shape.reason?`<p>${safe(shape.reason)}</p>`:''}${shape.first&&shape.second?`<p>前段低点 ${safe(shape.first.price_low)}（${safe(shape.first.low_at)}）；后段低点 ${safe(shape.second.price_low)}（${safe(shape.second.low_at)}）。前段最低DIF ${safe(shape.first.dif_min)}；后段最低DIF ${safe(shape.second.dif_min)}。</p>`:''}</details>`;
 }
 function stockLookupTabs(state){return `<div class="holding-pool-tabs" role="tablist" aria-label="检索方式">${[['stock','按股票查'],['sector','按板块找']].map(([v,t])=>`<button type="button" role="tab" data-lookup-view="${v}" aria-selected="${(state.lookupView||'stock')===v}">${t}</button>`).join('')}</div>`}
+function stockIndustry(code,name='',primary='',path=dailyExtra.divergenceIndustries?.[code]){
+    const etf=/ETF/i.test(name||'');
+    if(etf)path=null;
+    const fallback=dailyExtra.stockSectorMap?.[code]||dailyExtra.legacyModelHistory?.sectors?.[code];
+    const sector=etf?'ETF':path?.[1]||primary||fallback?.name||'未分类';
+    const secondary=path?.[2]||'';
+    return {code,sector,secondary,label:secondary?sector+' · '+secondary:sector,date:path?.[0]||fallback?.date};
+}
+function industryMatches(industry,sector,secondary){
+    return (!sector||sector==='all'||industry.sector===sector)&&
+        (!secondary||secondary==='all'||industry.secondary===secondary);
+}
+function secondaryIndustryControl(items,sector,selected,attribute){
+    const groups=new Map();
+    for(const item of items){
+        if(!item.secondary||!industryMatches(item,sector))continue;
+        if(!groups.has(item.secondary))groups.set(item.secondary,new Set());
+        groups.get(item.secondary).add(item.code);
+    }
+    if(selected&&selected!=='all'&&!groups.has(selected))groups.set(selected,new Set());
+    const names=[...groups.keys()].sort((a,b)=>groups.get(b).size-groups.get(a).size||a.localeCompare(b,'zh-CN'));
+    return `<label>二级行业 <select ${attribute}${names.length?'':' disabled'}><option value="all">全部二级行业</option>${names.map(n=>`<option value="${safe(n)}"${selected===n?' selected':''}>${safe(n)}（${groups.get(n).size}只）</option>`).join('')}</select></label>`;
+}
 function stockSectorLookupPanel(state){
     const mapping=dailyExtra.stockSectorMap||dailyExtra.legacyModelHistory?.sectors||{},entries=stockLookupEntries().map(entry=>{const digits=String(entry.date||'').replace(/\D/g,'');return {...entry,date:digits.length===8?`${digits.slice(0,4)}-${digits.slice(4,6)}-${digits.slice(6,8)}`:entry.date}});
     const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     const storedMonth=state.lookupSectorMonth||(state.lookupSectorDate&&state.lookupSectorDate!=='all'?state.lookupSectorDate.slice(0,7):null);
     const day=storedMonth||today.slice(0,7),level=state.lookupSectorLevel||'strong',sector=state.lookupSector||'传媒';
-    const industries=[...new Set(Object.values(mapping).map(x=>x.name))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
+    const industries=[...new Set([...Object.values(mapping).map(x=>x.name),...Object.values(dailyExtra.divergenceIndustries||{}).map(x=>x[1])].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
     const dates=[...new Set([today.slice(0,7),...entries.map(e=>String(e.date||'').slice(0,7))])].filter(month=>/^\d{4}-\d{2}$/.test(month)).sort().reverse();
     const monthLabel=month=>`${month.slice(0,4)}年${Number(month.slice(5,7))}月`;
     const selected=state.lookupSectorModels||Object.values(dailyExtra.modelPoolFunnels?.models||{});
     const models=[...new Set(entries.filter(e=>stockLookupTargetId(e.model)!=='legacy_history').map(e=>e.model))];
-    const form=`<form data-sector-lookup class="daily-filters" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:16px 0"><label>申万一级行业 <select name="sector">${industries.map(n=>`<option value="${safe(n)}"${sector===n?' selected':''}>${safe(n)}</option>`).join('')}</select></label><label>月份 <select name="month"><option value="all"${day==='all'?' selected':''}>全部历史月份</option>${dates.map(d=>`<option value="${d}"${day===d?' selected':''}>${monthLabel(d)}${d===today.slice(0,7)?'（当月）':''}</option>`).join('')}</select></label><label>模型池 <select name="level">${[['raw','不限制'],['strong','较强收紧'],['stronger','强收紧']].map(([v,t])=>`<option value="${v}"${level===v?' selected':''}>${t}</option>`).join('')}</select></label><label style="display:inline-flex;align-items:center;gap:7px"><input type="checkbox" name="legacy"${state.lookupSectorLegacy?' checked':''}>包含已停用模型历史</label><button type="submit">查找股票</button><div style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:12px">${models.map(m=>`<label style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" name="models" value="${safe(m)}"${selected.includes(m)?' checked':''}>${safe(m)}</label>`).join('')}</div></form>`;
-    const matches=entries.filter(e=>(day==='all'||e.date.slice(0,7)===day)&&mapping[e.code]?.name===sector).filter(e=>{
+    const industry=e=>stockIndustry(e.code,e.name);
+    const scoped=entries.filter(e=>(day==='all'||e.date.slice(0,7)===day)&&industry(e).sector===sector).filter(e=>{
         const target=stockLookupTargetId(e.model);if(target==='legacy_history')return Boolean(state.lookupSectorLegacy);
         if(!selected.includes(e.model))return false;
         return modelFunnelAccept(target,{funnelLevel:level},e,{code:e.code,triggered_at:e.date+' 15:00:00'});
     }).sort((a,b)=>b.date.localeCompare(a.date));
+    const form=`<form data-sector-lookup class="daily-filters" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:16px 0"><label>一级行业 <select name="sector">${industries.map(n=>`<option value="${safe(n)}"${sector===n?' selected':''}>${safe(n)}</option>`).join('')}</select></label>${secondaryIndustryControl(scoped.map(industry),sector,state.lookupSecondary,'name="secondary"')}<label>月份 <select name="month"><option value="all"${day==='all'?' selected':''}>全部历史月份</option>${dates.map(d=>`<option value="${d}"${day===d?' selected':''}>${monthLabel(d)}${d===today.slice(0,7)?'（当月）':''}</option>`).join('')}</select></label><label>模型池 <select name="level">${[['raw','不限制'],['strong','较强收紧'],['stronger','强收紧']].map(([v,t])=>`<option value="${v}"${level===v?' selected':''}>${t}</option>`).join('')}</select></label><label style="display:inline-flex;align-items:center;gap:7px"><input type="checkbox" name="legacy"${state.lookupSectorLegacy?' checked':''}>包含已停用模型历史</label><button type="submit">查找股票</button><div style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:12px">${models.map(m=>`<label style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" name="models" value="${safe(m)}"${selected.includes(m)?' checked':''}>${safe(m)}</label>`).join('')}</div></form>`;
+    const matches=scoped.filter(e=>industryMatches(industry(e),sector,state.lookupSecondary));
     const stocks=new Map();for(const e of matches){if(!stocks.has(e.code))stocks.set(e.code,[]);const list=stocks.get(e.code);if(!list.some(r=>r.model===e.model&&r.date===e.date&&r.status===e.status))list.push(e)}
-    const rows=[...stocks].map(([code,list])=>{const latest=list[0],name=mapping[code]?.stock_name||latest.name;const shown=[...new Map(list.map(e=>[e.model,e])).values()];return `<tr><td><b>${safe(name)}</b><br>${code}</td><td>${safe(sector)}${mapping[code]?.detail?`<br><small>${safe(mapping[code].detail)}</small>`:''}</td><td>${shown.map(e=>safe(e.model)+(stockLookupTargetId(e.model)==='legacy_history'?'（已停用）':'')).join('<br>')}</td><td>${safe(formatDate(latest.date))}</td><td>${[...new Set(list.map(e=>e.status))].map(safe).join('<br>')}</td><td>${shown.map(e=>`<button type="button" class="stock-lookup-open" data-stock-lookup-target="${safe(stockLookupTargetId(e.model))}" data-stock-lookup-code="${code}" data-stock-lookup-date="${e.date}" data-stock-lookup-source="${safe(e.source)}">${safe(e.model)} · 查看依据</button>`).join('<br>')}</td></tr>`}).join('');
-    return `<section class="stock-lookup"><h2>股票检索</h2>${stockLookupTabs(state)}${form}<p class="daily-note">${safe(sector)} · ${day==='all'?'全部历史月份':safe(monthLabel(day))} · ${stocks.size}只股票。行业使用2026/10/12申万归属快照；未获得研究筛选标签的新记录保留原模型候选状态。</p>${rows?`<div class="wrap"><table class="stock-lookup-table"><thead><tr><th>股票</th><th>申万一级／细分</th><th>命中模型</th><th>最近记录日期</th><th>状态</th><th>详情</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="daily-note">当前月份、行业和模型池条件下未找到记录。可选择其他月份或全部历史月份，列表保留每只股票的实际记录日期。</p>'}</section>`;
+    const rows=[...stocks].map(([code,list])=>{const latest=list[0],name=mapping[code]?.stock_name||latest.name;const shown=[...new Map(list.map(e=>[e.model,e])).values()];return `<tr><td><b>${safe(name)}</b><br>${code}</td><td>${safe(industry(latest).label)}</td><td>${shown.map(e=>safe(e.model)+(stockLookupTargetId(e.model)==='legacy_history'?'（已停用）':'')).join('<br>')}</td><td>${safe(formatDate(latest.date))}</td><td>${[...new Set(list.map(e=>e.status))].map(safe).join('<br>')}</td><td>${shown.map(e=>`<button type="button" class="stock-lookup-open" data-stock-lookup-target="${safe(stockLookupTargetId(e.model))}" data-stock-lookup-code="${code}" data-stock-lookup-date="${e.date}" data-stock-lookup-source="${safe(e.source)}">${safe(e.model)} · 查看依据</button>`).join('<br>')}</td></tr>`}).join('');
+    return `<section class="stock-lookup"><h2>股票检索</h2>${stockLookupTabs(state)}${form}<p class="daily-note">${safe(sector)} · ${day==='all'?'全部历史月份':safe(monthLabel(day))} · ${stocks.size}只股票。行业使用2026/10/12申万归属快照；未获得研究筛选标签的新记录保留原模型候选状态。</p>${rows?`<div class="wrap"><table class="stock-lookup-table"><thead><tr><th>股票</th><th>行业</th><th>命中模型</th><th>最近记录日期</th><th>状态</th><th>详情</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="daily-note">当前月份、行业和模型池条件下未找到记录。可选择其他月份或全部历史月份，列表保留每只股票的实际记录日期。</p>'}</section>`;
 }
 style.textContent+=`[data-sector-lookup] label{display:inline-flex;align-items:center;gap:7px;font-size:14px}[data-sector-lookup] select{height:34px;font:inherit;border:1px solid #cbd5e1;border-radius:7px;padding:0 8px;background:#fff}[data-sector-lookup] button{height:34px;padding:0 14px;background:#2563eb;color:#fff;border:0;border-radius:7px;font:inherit}[data-sector-lookup] input[type=checkbox]{width:15px;height:15px;margin:0}`;
 function stockLookupPanel(state){
@@ -5050,7 +5069,7 @@ function stockLookupPanel(state){
         if(isTrigger(item))grouped.get(key).records.push(item);
     }
     const unique=[...grouped.values()],triggerGroups=unique.filter(item=>item.records.length);
-    const body=unique.slice(0,400).map(item=>{const candidate=!item.target&&(dailyExtra.nextDayBuyPlan?.candidates||[]).find(c=>c.key===item.detail);const target=item.target||stockLookupTargetId(item.model);const triggerKey=`${item.code}|${item.model}`;return `<tr><td><b>${safe(item.name||'名称未归档')}</b><small>${safe(item.code)}</small></td><td>${safe(item.model)}</td><td>${safe(formatDate(item.date))}${(item.target||item.operationExit)&&item.time?`<small>${safe(item.time.match(/\d{2}:\d{2}/)?.[0]||'')}</small>`:''}</td><td>${item.records.length?'触发记录':safe(item.status)}</td><td>${item.records.length?`<button type="button" class="stock-lookup-open" data-stock-trigger-records="${safe(triggerKey)}">查看 ${item.records.length} 条触发</button>`:item.operationExit?`<button type="button" class="stock-lookup-open" data-stock-trigger-records="${safe(item.exitKey)}">查看卖出依据</button>`:candidate?stockLookupPlanEvidence(candidate):target?`<button type="button" class="stock-lookup-open" data-stock-lookup-target="${safe(target)}" data-stock-lookup-code="${safe(item.code)}" data-stock-lookup-date="${safe(item.date)}" data-stock-lookup-source="${safe(item.source)}" data-stock-lookup-record="${safe(item.detail)}">${target==='holding_pool'?'查看跟踪记录':'查看模型与依据'}</button>`:'<span class="pending-return">暂无详情入口</span>'}</td></tr>`}).join('');
+    const body=unique.slice(0,400).map(item=>{const candidate=!item.target&&(dailyExtra.nextDayBuyPlan?.candidates||[]).find(c=>c.key===item.detail);const target=item.target||stockLookupTargetId(item.model);const triggerKey=`${item.code}|${item.model}`;return `<tr><td><b>${safe(item.name||'名称未归档')}</b><small>${safe(item.code)}</small><small class="model-stock-sector">${safe(stockIndustry(item.code,item.name).label)}</small></td><td>${safe(item.model)}</td><td>${safe(formatDate(item.date))}${(item.target||item.operationExit)&&item.time?`<small>${safe(item.time.match(/\d{2}:\d{2}/)?.[0]||'')}</small>`:''}</td><td>${item.records.length?'触发记录':safe(item.status)}</td><td>${item.records.length?`<button type="button" class="stock-lookup-open" data-stock-trigger-records="${safe(triggerKey)}">查看 ${item.records.length} 条触发</button>`:item.operationExit?`<button type="button" class="stock-lookup-open" data-stock-trigger-records="${safe(item.exitKey)}">查看卖出依据</button>`:candidate?stockLookupPlanEvidence(candidate):target?`<button type="button" class="stock-lookup-open" data-stock-lookup-target="${safe(target)}" data-stock-lookup-code="${safe(item.code)}" data-stock-lookup-date="${safe(item.date)}" data-stock-lookup-source="${safe(item.source)}" data-stock-lookup-record="${safe(item.detail)}">${target==='holding_pool'?'查看跟踪记录':'查看模型与依据'}</button>`:'<span class="pending-return">暂无详情入口</span>'}</td></tr>`}).join('');
     const selectedGroup=triggerGroups.find(item=>`${item.code}|${item.model}`===state.lookupTriggerKey);
     const selectedExit=unique.find(item=>item.operationExit&&item.exitKey===state.lookupTriggerKey);
     const modal=selectedExit?`<div class="second-detail-modal" data-stock-trigger-modal><section class="second-detail-dialog" role="dialog" aria-modal="true" aria-label="卖出依据">${stockLookupExitDetail(selectedExit)}</section></div>`:selectedGroup?`<div class="second-detail-modal" data-stock-trigger-modal><section class="second-detail-dialog" role="dialog" aria-modal="true" aria-label="触发记录"><header class="second-detail-head"><h3>${safe(selectedGroup.name)} ${safe(selectedGroup.code)} · ${safe(selectedGroup.model)}</h3><button type="button" class="second-detail-close" data-stock-trigger-close aria-label="关闭">×</button></header><div class="wrap"><table><thead><tr><th>触发日期</th><th>详情</th></tr></thead><tbody>${selectedGroup.records.map(item=>`<tr><td>${safe(formatDate(item.date))}</td><td><button type="button" class="stock-lookup-open" data-stock-lookup-target="${safe(stockLookupTargetId(item.model))}" data-stock-lookup-code="${safe(item.code)}" data-stock-lookup-date="${safe(item.date)}" data-stock-lookup-source="${safe(item.source)}" data-stock-lookup-record="${safe(item.detail)}">查看模型与依据</button></td></tr>`).join('')}</tbody></table></div></section></div>`:'';
@@ -5393,7 +5412,7 @@ function holdingPoolPanel(state){
         const sellRuleLine=item.sell_reason?`<small class="holding-status-note">${safe(item.sell_reason)}</small>`:'';
         const statusClass=item.status==='待买入'?'holding-status-pending':item.status==='已卖出'?'holding-status-sell':'holding-status-hold';
         const statusNote=item.status==='待买入'&&item.buy_effective_date?`${formatDate(item.buy_effective_date)}起转已持有`:item.status==='已持有'&&item.sell_signal_triggered&&item.sell_effective_date?`统计归类：${formatDate(item.sell_effective_date)}起已卖出`:item.status==='已卖出'&&item.sell_effective_date?`统计归类：${formatDate(item.sell_effective_date)}起已卖出`:'';
-        return `<tr class="${item.status==='已卖出'?'sold-row':''} ${isTodaySale?'latest-sell-row':''}"><td><b>${safe(item.name||'名称未归档')}</b><small>${safe(item.code)}</small></td><td>${safe(formatDateTime(item.buy_execution_at||item.buy_at||item.buy_date))}${buyPriceLine}${item.buy_execution_at?`<small>信号 ${safe(formatDateTime(item.buy_at||item.buy_date))}</small>`:''}${item.last_available_valuation?`<small>${safe(item.valuation_note)} ${safe(formatDate(item.mark_date))}</small>`:''}</td><td>${item.sell_date?safe(formatDateTime(item.sell_at||item.sell_date)):'—'}${sellPriceLine}${sellRuleLine}${item.sell_signal_triggered?`<small>参考卖出：${safe(formatDateTime(item.sell_execution_at||item.sell_detection?.execution_bar_time||item.sell_execution_date))}</small>`:''}</td><td><span class="holding-status ${statusClass}">${safe(item.status)}</span>${statusNote?`<small class="holding-status-note">${safe(statusNote)}</small>`:''}${item.holding_trading_days!=null?`<small class="holding-days">持有 ${safe(item.holding_trading_days)} 个交易日</small>`:''}${item.sell_execution_pending?'<small class="pending-return">次交易日开盘参考价待归档</small>':''}</td><td><span class="holding-return-main">${returnLabel?`${returnLabel} `:''}${total}</span></td><td class="holding-source"><b>${safe(item.source_model)}</b>${item.preserved_before_model_rule_change?'<small>模型修改前记录</small>':''}</td></tr>`;
+        return `<tr class="${item.status==='已卖出'?'sold-row':''} ${isTodaySale?'latest-sell-row':''}"><td><b>${safe(item.name||'名称未归档')}</b><small>${safe(item.code)}</small><small class="model-stock-sector">${safe(stockIndustry(item.code,item.name).label)}</small></td><td>${safe(formatDateTime(item.buy_execution_at||item.buy_at||item.buy_date))}${buyPriceLine}${item.buy_execution_at?`<small>信号 ${safe(formatDateTime(item.buy_at||item.buy_date))}</small>`:''}${item.last_available_valuation?`<small>${safe(item.valuation_note)} ${safe(formatDate(item.mark_date))}</small>`:''}</td><td>${item.sell_date?safe(formatDateTime(item.sell_at||item.sell_date)):'—'}${sellPriceLine}${sellRuleLine}${item.sell_signal_triggered?`<small>参考卖出：${safe(formatDateTime(item.sell_execution_at||item.sell_detection?.execution_bar_time||item.sell_execution_date))}</small>`:''}</td><td><span class="holding-status ${statusClass}">${safe(item.status)}</span>${statusNote?`<small class="holding-status-note">${safe(statusNote)}</small>`:''}${item.holding_trading_days!=null?`<small class="holding-days">持有 ${safe(item.holding_trading_days)} 个交易日</small>`:''}${item.sell_execution_pending?'<small class="pending-return">次交易日开盘参考价待归档</small>':''}</td><td><span class="holding-return-main">${returnLabel?`${returnLabel} `:''}${total}</span></td><td class="holding-source"><b>${safe(item.source_model)}</b>${item.preserved_before_model_rule_change?'<small>模型修改前记录</small>':''}</td></tr>`;
     }).join('');
     const alert=todaySales.length?`<div class="holding-pool-alert" role="alert"><b>卖出信号提醒 · 信号日 ${safe(formatDate(payload.data_through))}</b>${todaySales.map(item=>`<div>${safe(item.name||item.code)} ${safe(item.code)}（${safe(item.sell_detection?.reason||"严格30分钟MACD顶背离")}）：信号 ${safe(formatDateTime(item.sell_at||item.sell_date))}；参考卖出 ${safe(formatDateTime(item.sell_execution_at||item.sell_detection?.execution_bar_time||item.sell_execution_date))}（${safe(item.sell_detection?.execution_status||'参考执行时间待归档')}）。${item.sell_execution_pending?'参考执行价待归档。':''}统计归类于 ${safe(formatDate(item.sell_effective_date))} 转为“已卖出”。</div>`).join('')}参考卖出时间按各自退出规则确定；“转为已卖出”的日期仅为跟踪池统计归类日期，不是延后卖出的指令。休市日不执行交易。</div>`:'';
     const costNote=(payload.selection?.profile==='strong'||payload.comparison_models)?'较强收紧档案：买入成本 0.08%，卖出成本股票 0.13%／ETF 0.08%；持有估值不扣尚未发生的卖出费用。':'以上不含费用与滑点。';
@@ -5582,19 +5601,31 @@ function legacyHistoryChart(bundle,period,signal){
     const original=bundle?.[period]||{},times=original.times||[],n=times.filter(t=>t<=signal).length,from=Math.max(0,n-200);
     return Object.fromEntries(Object.entries(original).map(([k,v])=>[k,Array.isArray(v)?v.slice(from,n):v]));
 }
-function legacySectorView(rows,state,archive){
+function legacySectorView(rows,state,industry){
     const groups=new Map();
-    for(const row of rows){const sector=archive.sectors?.[row.code]?.name||(/ETF/i.test(row.name||'')?'ETF（非行业）':'未分类');if(state.legacySector&&state.legacySector!=='all'&&sector!==state.legacySector)continue;
-        if(!groups.has(sector))groups.set(sector,new Map());const stocks=groups.get(sector);if(!stocks.has(row.code))stocks.set(row.code,{row,count:0,models:new Set()});const stock=stocks.get(row.code);stock.count++;stock.models.add(row.model);if(row.signal>stock.row.signal)stock.row=row;
+    for(const row of rows){
+        const sector=industry(row).sector;
+        if(!groups.has(sector))groups.set(sector,new Map());
+        const stocks=groups.get(sector);
+        if(!stocks.has(row.code))stocks.set(row.code,{row,count:0,models:new Set()});
+        const stock=stocks.get(row.code);stock.count++;stock.models.add(row.model);
+        if(row.signal>stock.row.signal)stock.row=row;
     }
-    const names=[...new Set(rows.map(r=>archive.sectors?.[r.code]?.name||(/ETF/i.test(r.name||'')?'ETF（非行业）':'未分类')))].sort((a,b)=>a==='未分类'?1:b==='未分类'?-1:a.localeCompare(b,'zh-CN'));
-    return `<div class="daily-filters" style="display:flex;align-items:center;gap:8px;margin:14px 0"><label>一级行业 <select data-legacy-sector style="height:34px;font:inherit;border:1px solid #cbd5e1;border-radius:7px"><option value="all">全部一级行业（${names.filter(n=>n!=='未分类'&&n!=='ETF（非行业）').length}个）</option>${names.map(n=>`<option value="${safe(n)}"${state.legacySector===n?' selected':''}>${safe(n)}</option>`).join('')}</select></label></div>${names.filter(n=>groups.has(n)).map(n=>{const stocks=[...groups.get(n).values()];return `<details class="legacy-sector-group" style="margin:10px 0;border:1px solid #dce3ec;border-radius:8px;background:#fff" ${state.legacySector&&state.legacySector!=='all'?'open':''}><summary style="cursor:pointer;padding:12px 14px;font-weight:700">${safe(n)} · ${stocks.length}只股票</summary><div class="wrap"><table class="stock-lookup-table"><thead><tr><th>股票</th><th>板块</th><th>历史模型</th><th>最近历史日期</th><th>历史记录</th><th>详情</th></tr></thead><tbody>${stocks.map(({row:r,count,models})=>`<tr><td><b>${safe(r.name)}</b><br>${safe(r.code)}</td><td>${safe(n)}${archive.sectors?.[r.code]?.detail?`<br><small>${safe(archive.sectors[r.code].detail)}</small>`:''}</td><td>${[...models].map(safe).join('<br>')}</td><td>${safe(formatDateTime(r.signal))}</td><td>${count}条</td><td><button type="button" class="m30-detail-open" data-legacy-detail="${safe(r.key)}">查看最近历史与图表</button></td></tr>`).join('')}</tbody></table></div></details>`}).join('')||'<p class="daily-note">当前筛选没有历史股票。</p>'}<p class="daily-note">按申万2021一级行业分组，采用2026/10/12获取的归属文件，不代表信号当时的行业归属或热度；缺少分类的股票保留在“未分类”。同股合并显示，完整逐笔记录可切回历史记录查看。</p>`;
+    const names=[...groups.keys()].sort((a,b)=>a==='未分类'?1:b==='未分类'?-1:a.localeCompare(b,'zh-CN'));
+    return `${names.filter(n=>groups.has(n)).map(n=>{const stocks=[...groups.get(n).values()];return `<details class="legacy-sector-group" style="margin:10px 0;border:1px solid #dce3ec;border-radius:8px;background:#fff" ${(state.legacySector&&state.legacySector!=='all')||(state.legacySecondary&&state.legacySecondary!=='all')?'open':''}><summary style="cursor:pointer;padding:12px 14px;font-weight:700">${safe(n)} · ${stocks.length}只股票</summary><div class="wrap"><table class="stock-lookup-table"><thead><tr><th>股票</th><th>板块</th><th>历史模型</th><th>最近历史日期</th><th>历史记录</th><th>详情</th></tr></thead><tbody>${stocks.map(({row:r,count,models})=>`<tr><td><b>${safe(r.name)}</b><br>${safe(r.code)}</td><td>${safe(industry(r).label)}</td><td>${[...models].map(safe).join('<br>')}</td><td>${safe(formatDateTime(r.signal))}</td><td>${count}条</td><td><button type="button" class="m30-detail-open" data-legacy-detail="${safe(r.key)}">查看最近历史与图表</button></td></tr>`).join('')}</tbody></table></div></details>`}).join('')||'<p class="daily-note">当前筛选没有历史股票。</p>'}<p class="daily-note">行业按 2026/10/12 归属显示，同股合并。逐笔记录可在历史记录中查看。</p>`;
 }
 function legacyModelsPanel(state){
     const archive=dailyExtra.legacyModelHistory||{},all=archive.rows||[],models=[...new Set(all.map(r=>r.model))].sort();
     const query=String(state.legacyQuery||'').trim().toLowerCase(),selected=state.legacyModel||'all',day=state.legacyDate||'all';
     const dates=[...new Set(all.map(r=>r.date))].sort().reverse();
-    const rows=all.filter(r=>(selected==='all'||r.model===selected)&&(day==='all'||r.date===day)&&(!query||`${r.code} ${r.name}`.toLowerCase().includes(query)));
+    const candidates=all.filter(r=>(selected==='all'||r.model===selected)&&(day==='all'||r.date===day)&&(!query||`${r.code} ${r.name}`.toLowerCase().includes(query)));
+    const industry=row=>stockIndustry(row.code,row.name,archive.sectors?.[row.code]?.name);
+    const scope=candidates.map(industry);
+    const names=[...new Set(scope.map(item=>item.sector))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
+    const sector=state.legacySector||'all',secondary=state.legacySecondary||'all';
+    if(sector!=='all'&&!names.includes(sector))names.push(sector);
+    const rows=candidates.filter((r,i)=>industryMatches(scope[i],sector,secondary));
+    const controls=`<label>一级行业 <select data-legacy-sector><option value="all">全部一级行业</option>${names.map(n=>`<option value="${safe(n)}"${sector===n?' selected':''}>${safe(n)}</option>`).join('')}</select></label>${secondaryIndustryControl(scope,sector,secondary,'data-legacy-secondary')}`;
     const visible=rows.slice(0,300),detail=all.find(r=>r.key===state.legacyDetail),bundle=detail&&state.legacyCharts?.[detail.code];
     let modal='';
     if(detail){
@@ -5603,7 +5634,7 @@ function legacyModelsPanel(state){
         const evidence=detail.evidence||{};
         modal=`<div class="second-detail-modal m30-detail-modal" data-legacy-modal><section class="second-detail-dialog m30-detail-dialog" role="dialog" aria-modal="true" aria-label="已停用模型历史依据"><header class="second-detail-head"><h3>${safe(detail.name)} ${safe(detail.code)} · 历史依据</h3><button type="button" class="second-detail-close" data-legacy-close>×</button></header><p>${safe(detail.model)} · ${safe(detail.status)} · ${safe(formatDateTime(detail.signal))}</p><p>来源：${safe(detail.source)}。${detail.event?historicalBuyConditions.render(detail.model,detail.event):''}</p><details><summary>查看原档案字段</summary><dl>${Object.entries(evidence).map(([k,v])=>`<dt>${safe(k)}</dt><dd>${safe(v)}</dd>`).join('')}</dl></details><label>查看周期 <select data-legacy-period>${[['daily_chart','日线'],['minute30_chart','30分钟'],['minute_chart','60分钟'],['weekly_chart','周线']].map(([v,t])=>`<option value="${v}"${v===period?' selected':''}>${t}</option>`).join('')}</select></label>${integratedMacdChart(chart,period==='daily_chart'?'日线':period==='minute_chart'?'60分钟':period==='minute30_chart'?'30分钟':'周线')}<p class="daily-note">历史K线缓存重建图，截至档案时点，前复权；并非原扫描截图。周线只显示当时已完成的周K。原模型的分型／确认时间以上方冻结档案为准。</p></section></div>`;
     }
-    return `<section><h2>已停用模型历史</h2><p class="daily-note">V6 动量保留原研究与历史记录。<a href="momentum-v6.html">查看V6研究档案 ↗</a></p><div class="holding-pool-tabs" role="tablist" aria-label="历史查看方式">${[['records','历史记录'],['sectors','板块']].map(([v,t])=>`<button type="button" role="tab" data-legacy-view="${v}" aria-selected="${(state.legacyView||'records')===v}">${t}</button>`).join('')}</div><form data-legacy-search class="daily-filters"><label>历史模型 <select name="model"><option value="all">全部已停用模型</option>${models.map(m=>`<option value="${safe(m)}"${selected===m?' selected':''}>${safe(m)}</option>`).join('')}</select></label><label>记录日期 <select name="date"><option value="all">全部历史日期</option>${dates.map(d=>`<option value="${d}"${day===d?' selected':''}>${formatDate(d)}</option>`).join('')}</select></label><label>股票检索 <input name="query" value="${safe(state.legacyQuery||'')}" placeholder="代码或名称"></label><button type="submit">搜索历史</button></form>${state.legacyView==='sectors'?legacySectorView(rows,state,archive):`<div class="wrap"><table class="focus-table"><thead><tr><th>股票</th><th>原模型</th><th>历史日期</th><th>记录性质</th><th>原始来源</th><th>详情</th></tr></thead><tbody>${visible.map(r=>`<tr><td><b>${safe(r.name)}</b><br>${safe(r.code)}</td><td>${safe(r.model)}<br><small>已停用</small></td><td>${safe(formatDateTime(r.signal))}</td><td>${safe(r.status)}</td><td>${safe(r.source)}</td><td><button type="button" class="m30-detail-open" data-legacy-detail="${safe(r.key)}">查看历史与图表</button></td></tr>`).join('')||'<tr><td colspan="6">未找到历史记录。</td></tr>'}</tbody></table></div><p class="daily-note">匹配 ${rows.length} 条${rows.length>300?'，先显示最近300条，请按股票或日期缩小范围':''}。保留本地已有历史，不限制为最近30个交易日；候选、确认提醒与旧规则记录分别标注。模型停用不删除历史。这些记录不参与当前跟踪池、模型排名或明日买入清单。</p>`}${modal}</section>`;
+    return `<section><h2>已停用模型历史</h2><p class="daily-note">V6 动量保留原研究与历史记录。<a href="momentum-v6.html">查看V6研究档案 ↗</a></p><div class="holding-pool-tabs" role="tablist" aria-label="历史查看方式">${[['records','历史记录'],['sectors','板块']].map(([v,t])=>`<button type="button" role="tab" data-legacy-view="${v}" aria-selected="${(state.legacyView||'records')===v}">${t}</button>`).join('')}</div><form data-legacy-search class="daily-filters"><label>历史模型 <select name="model"><option value="all">全部已停用模型</option>${models.map(m=>`<option value="${safe(m)}"${selected===m?' selected':''}>${safe(m)}</option>`).join('')}</select></label><label>记录日期 <select name="date"><option value="all">全部历史日期</option>${dates.map(d=>`<option value="${d}"${day===d?' selected':''}>${formatDate(d)}</option>`).join('')}</select></label>${controls}<label>股票检索 <input name="query" value="${safe(state.legacyQuery||'')}" placeholder="代码或名称"></label><button type="submit">搜索历史</button></form>${state.legacyView==='sectors'?legacySectorView(rows,state,industry):`<div class="wrap"><table class="focus-table"><thead><tr><th>股票</th><th>原模型</th><th>历史日期</th><th>记录性质</th><th>原始来源</th><th>详情</th></tr></thead><tbody>${visible.map(r=>`<tr><td><b>${safe(r.name)}</b><br>${safe(r.code)}<small class="model-stock-sector">${safe(industry(r).label)}</small></td><td>${safe(r.model)}<br><small>已停用</small></td><td>${safe(formatDateTime(r.signal))}</td><td>${safe(r.status)}</td><td>${safe(r.source)}</td><td><button type="button" class="m30-detail-open" data-legacy-detail="${safe(r.key)}">查看历史与图表</button></td></tr>`).join('')||'<tr><td colspan="6">未找到历史记录。</td></tr>'}</tbody></table></div><p class="daily-note">匹配 ${rows.length} 条${rows.length>300?'，先显示最近300条，请按股票或日期缩小范围':''}。保留本地已有历史，不限制为最近30个交易日；候选、确认提醒与旧规则记录分别标注。模型停用不删除历史。这些记录不参与当前跟踪池、模型排名或明日买入清单。</p>`}${modal}</section>`;
 }
 async function resolveChartIndex(){
     const index=dailyExtra.chartEvidenceIndex;
@@ -5664,7 +5695,8 @@ function installHistoricalEvidenceHandlers(content){
 }
 function installLegacyHistoryHandlers(content,state){
     content.querySelectorAll('[data-legacy-view]').forEach(button=>button.onclick=()=>{state.legacyView=button.dataset.legacyView;draw()});
-    const sector=content.querySelector('[data-legacy-sector]');if(sector)sector.onchange=()=>{state.legacySector=sector.value;draw()};
+    const sector=content.querySelector('[data-legacy-sector]');if(sector)sector.onchange=()=>{state.legacySector=sector.value;state.legacySecondary='all';draw()};
+    const secondary=content.querySelector('[data-legacy-secondary]');if(secondary)secondary.onchange=()=>{state.legacySecondary=secondary.value;draw()};
     const form=content.querySelector('[data-legacy-search]');
     if(form){const search=e=>{e?.preventDefault();state.legacyModel=form.elements.model.value;state.legacyDate=form.elements.date.value;state.legacyQuery=form.elements.query.value;state.legacyDetail=null;draw()};form.onsubmit=search;form.elements.model.onchange=search;form.elements.date.onchange=search}
     content.querySelectorAll('[data-legacy-detail]').forEach(button=>button.onclick=async()=>{
@@ -5692,9 +5724,11 @@ function confluenceBoardTabs(day,board){
     return '<div role="group" aria-label="交易板块" style="margin:12px 0">'+tab('mainboard','主板',main)+tab('growth20',star?(growth===star?'科创板':'创业板＋科创板'):'创业板',growth)+'</div>';
 }
 function confluenceIndustry(r,date){
-    const path=dailyExtra.confluenceReference?.industries?.[r.code];
-    if(!path||path[0]>String(date).replace(/-/g,''))return r.sector||'';
-    return path.slice(1).join(' · ');
+    return confluenceClassification(r,date).label;
+}
+function confluenceClassification(r,date){
+    const path=dailyExtra.confluenceReference?.industries?.[r.code]||dailyExtra.divergenceIndustries?.[r.code];
+    return stockIndustry(r.code,r.name,r.sector,path&&path[0]<=String(date).replace(/-/g,'')?path:null);
 }
 function weeklySpacePanel(w,date){
     if(!w||w.date!==date)return '';
@@ -5714,8 +5748,9 @@ function confluenceReferencePanel(state){
     const chosen=state.refDate||ref.through,day=days.find(item=>item.date===chosen)||days[0];
     if(!day)return '<section class="holding-pool"><h2>行业共振参考</h2><p>共振参考尚待核验，请稍后刷新。原模型名单可继续查看。</p></section>';
     const board=state.refBoard||'mainboard',sector=state.refSector||'all',sort=state.refSort||'first';
-    const source=(day.rows||[]).filter(row=>board==='all'||row.board===board),sectors=[...new Set(source.map(row=>row.sector))].sort();
-    const rows=source.filter(row=>sector==='all'||row.sector===sector);
+    const source=(day.rows||[]).filter(row=>board==='all'||row.board===board);
+    const scope=source.map(row=>confluenceClassification(row,day.date)),sectors=[...new Set(scope.map(item=>item.sector))].sort();
+    const rows=source.filter((row,i)=>industryMatches(scope[i],sector,state.refSecondary));
     rows.sort((a,b)=>sort==='peers_up'?a.peers-b.peers:sort==='peers'?b.peers-a.peers:sort==='strength'?b.joint_strength-a.joint_strength:(Number(b.initial_confluence)-Number(a.initial_confluence))||b.peers-a.peers||b.joint_strength-a.joint_strength||a.code.localeCompare(b.code));
     const value=(v,suffix='%')=>v==null?'待核验':`<span style="color:${v>0?'#dc2626':v<0?'#16a34a':'#64758a'}">${v>0?'+':''}${Number(v).toFixed(2)}${suffix}</span>`;
     function topRank(p){
@@ -5725,7 +5760,7 @@ function confluenceReferencePanel(state){
     const market=day.market||{},marketText={strong:'中证1000：强势',weak:'中证1000：弱势',mixed:'中证1000：震荡',unknown:'大盘状态：待核验'}[market.state]||'大盘状态：待核验';
     const study=ref.exit_study||{},studyHtml=state.refResearch?`<div class="table-wrap"><table><thead><tr><th>固定研究对照</th><th>参考净估值均值</th><th>正估值比例</th><th>平均收盘路径回撤</th></tr></thead><tbody>${(study.rows||[]).map(r=>`<tr><td>${safe(r.name)}</td><td>${value(r.mean_pct)}</td><td>${r.positive_pct.toFixed(1)}%</td><td>${value(r.drawdown_pct)}</td></tr>`).join('')}</tbody></table><p class="meta">截至 ${safe(study.through||'')}，仅64只已满10日老样本、6个识别日，53只集中同一天。按次日开盘和T+1作估值，部分一字K退出成交未知；开盘终点与原5日收盘成绩不同。大盘硬退出虽减少回撤，本轮也错过反弹，暂不作为正式卖出条件。</p></div>`:'';
     return `<section class="holding-pool"><h2>行业共振参考</h2>${confluenceBoardTabs(day,board)}<p class="meta">观察日期 ${safe(day.date)} · ${safe(day.origin||'参考观察')} · 生成 ${safe(String(ref.generated_at||'待核验').replace('T',' ').replace('+08:00',''))} · 原周线模型旧名单的独立观察</p>
-    <div class="daily-filters"><label>观察日期 <select data-confluence="refDate">${days.map(d=>`<option value="${d.date}"${d.date===day.date?' selected':''}>${d.date} · ${d.rows.filter(r=>board==='all'||r.board===board).length}只</option>`).join('')}</select></label><label>一级行业 <select data-confluence="refSector"><option value="all">全部一级行业</option>${sectors.map(s=>`<option${s===sector?' selected':''}>${safe(s)}</option>`).join('')}</select></label><label>排序 <select data-confluence="refSort">${[['first','首次即共振优先'],['peers','同业共振数量从多到少'],['peers_up','同业共振数量从少到多'],['strength','价格与资金共同强度从高到低']].map(([k,n])=>`<option value="${k}"${sort===k?' selected':''}>${n}</option>`).join('')}</select></label></div>
+    <div class="daily-filters"><label>观察日期 <select data-confluence="refDate">${days.map(d=>`<option value="${d.date}"${d.date===day.date?' selected':''}>${d.date} · ${d.rows.filter(r=>board==='all'||r.board===board).length}只</option>`).join('')}</select></label><label>一级行业 <select data-confluence="refSector"><option value="all">全部一级行业</option>${sectors.map(s=>`<option${s===sector?' selected':''}>${safe(s)}</option>`).join('')}</select></label>${secondaryIndustryControl(scope,sector,state.refSecondary,'data-confluence="refSecondary"')}<label>排序 <select data-confluence="refSort">${[['first','首次即共振优先'],['peers','同业共振数量从多到少'],['peers_up','同业共振数量从少到多'],['strength','价格与资金共同强度从高到低']].map(([k,n])=>`<option value="${k}"${sort===k?' selected':''}>${n}</option>`).join('')}</select></label></div>
     ${weeklySpacePanel(ref.weekly_space,day.date)}
     <p>${marketText}${market.day_pct!=null?' · 当日 '+value(market.day_pct):''}${market.weak_and_falling?' · 弱势延续，注意风险':''}${market.break_previous_low?' · 指数收盘跌破前日低点':''}。${day.verified?'观察池资金与行情已核验':'覆盖 '+day.covered+'/'+day.pool+'，相对强度仅按已核验部分计算，请等待补齐。'}</p>
     <p>近3日涨幅、累计主力净流入均在同日同涨跌幅组观察池前20%，且累计流入为正；同业另有至少2只同步满足。首次、持续及后续形成共振分别标注，仅供选股参考。</p>
@@ -5737,11 +5772,11 @@ function installConfluenceReferenceHandlers(root,state){var boardButtons=root.qu
         boardButtons[bi].onclick=function(){
             var key=this.getAttribute('data-ref-board');
             if(key===state.refBoard)return;
-            state.refBoard=key;state.refSector='all';draw();
+            state.refBoard=key;state.refSector=state.refSecondary='all';draw();
         };
     }
 
-    root.querySelectorAll('[data-confluence]').forEach(select=>select.addEventListener('change',()=>{state[select.dataset.confluence]=select.value;if(['refBoard','refDate'].includes(select.dataset.confluence))state.refSector='all';draw()}));
+    root.querySelectorAll('[data-confluence]').forEach(select=>select.addEventListener('change',()=>{state[select.dataset.confluence]=select.value;if(['refBoard','refDate'].includes(select.dataset.confluence))state.refSector='all';if(['refBoard','refDate','refSector'].includes(select.dataset.confluence))state.refSecondary='all';draw()}));
     root.querySelector('[data-confluence-study]')?.addEventListener('click',()=>{state.refResearch=!state.refResearch;draw()});
 }
 function modelFundFlowSnapshot(day){
@@ -5768,43 +5803,34 @@ function compareModelFundFlow(a,b){
 }
 function installModelSectorFilter(content,id,state){
     const fundsEnabled=['weekly_first','weekly_consolidation_first','monthly_consolidation_first'].includes(id);
-    const detailed=['monthly_consolidation_first','weekly_consolidation_first','daily_macd'].includes(id);
-    const concepts=detailed&&dailyExtra.businessConcepts;
-    const snapshot=concepts?.date?.replace(/^(\d{4})(\d\d)(\d\d)$/,'$1-$2-$3');
     const requested=id==='monthly_consolidation_first'?state.monthlySignalDate:state.weeklySignalDate;
     const latestFunds=state.modelSectorSort==='funds_latest';
     const fundSort=fundsEnabled&&['funds','funds_latest'].includes(state.modelSectorSort||'funds');
     const flowDate=latestFunds?String(dailyExtra.modelFundFlow?.date||''):requested&&requested!=='latest'&&requested!=='all'?requested:String(dailyExtra.historyWindow?.through||dailyExtra.modelFundFlow?.date||'');
     if(fundsEnabled&&!state.modelSectorSort)state.modelSectorSort='funds';
     if(!['d2_alert','sixty_minute_macd','daily_macd','weekly_first','weekly_consolidation_first','monthly_consolidation_first'].includes(id))return;
-    const mapping=dailyExtra.stockSectorMap||dailyExtra.legacyModelHistory?.sectors||{},records=[];
+    const records=[];
+    function addIndustry(row,cell,code,afterTitle=false){
+        const industry=stockIndustry(code,cell.textContent);
+        const badge=document.createElement('small');badge.className='model-stock-sector';
+        badge.textContent=industry.label;
+        if(industry.date)badge.title='申万行业 · 分类快照 '+industry.date;
+        if(afterTitle)cell.parentNode.insertBefore(badge,cell.nextSibling);
+        else cell.append(badge);
+        records.push({row,...industry});
+    }
     content.querySelectorAll('table tbody tr').forEach(row=>{
-        if(row.closest('[role="dialog"],.second-detail-modal'))return;
+        if(row.closest('[role="dialog"],.second-detail-modal,.d2-proximity-item,.d2-history-minute-card'))return;
         if(row.closest('table').closest('td,th'))return;
         if(row.cells.length<2||[...row.cells].some(cell=>cell.colSpan>1))return;
         const cell=[...row.cells].slice(0,3).find(c=>/(?:^|\D)\d{6}(?:\D|$)/.test(c.textContent));if(!cell)return;
         const code=cell.textContent.match(/(?:^|\D)(\d{6})(?:\D|$)/)[1];
-        const etf=/ETF/i.test(cell.textContent);
-        const path=detailed&&!etf&&dailyExtra.divergenceIndustries?.[code];
-        const sector=path?.[1]||mapping[code]?.name||(etf?'ETF':'未分类');
-        const badge=document.createElement('small');badge.className='model-stock-sector';
-        badge.textContent=path?path.slice(1).join(' · '):detailed?sector:'申万一级：'+sector;
-        badge.title=mapping[code]?'申万行业 · 分类快照 '+mapping[code].date+(mapping[code].detail?' · 原细分行业 '+mapping[code].detail:''):'本地暂无行业分类';
-        cell.append(badge);records.push({row,code,sector});
-        if(snapshot&&!etf){
-            const names=concepts.stocks[code],tag=document.createElement('small');
-            tag.className='model-business-concepts';
-            tag.textContent=names?.length?'概念　'+names.join(' · '):'概念待核';
-            tag.title='东方财富 · '+snapshot+' 快照　'+tag.textContent;
-            if(names?.length>1)tag.tabIndex=0;
-            cell.append(tag);
-        }
+        addIndustry(row,cell,code);
     });
     if(id==='d2_alert')content.querySelectorAll('.d2-proximity-item,.d2-history-minute-card').forEach(card=>{
         if(card.closest('[role=dialog],.d2-proximity-modal'))return;
         const title=card.querySelector('.d2-stock-title,b'),match=title?.textContent.match(/(?:^|\D)(\d{6})(?:\D|$)/);if(!match)return;
-        const code=match[1],sector=mapping[code]?.name||(/ETF/i.test(title.textContent)?'ETF':'未分类');
-        records.push({row:card,code,sector});
+        addIndustry(card,title,match[1],true);
     });
     const groups=new Map();records.forEach(r=>{if(!groups.has(r.sector))groups.set(r.sector,new Set());groups.get(r.sector).add(r.code)});
     const selected=state.modelSector||'all',bar=document.createElement('div');bar.className='daily-filters model-sector-controls';
@@ -5813,11 +5839,11 @@ function installModelSectorFilter(content,id,state){
         (!special(a)&&state.modelSectorSort==='count'?(groups.get(b)?.size||0)-(groups.get(a)?.size||0):0)||a.localeCompare(b,'zh-CN');
     const names=[...groups.keys()].sort((a,b)=>state.modelSectorSort==='count'?compare(a,b):a==='未分类'?1:b==='未分类'?-1:a.localeCompare(b,'zh-CN'));
     if(selected!=='all'&&!groups.has(selected))names.push(selected);
-    bar.innerHTML=`<label>一级行业 <select data-model-sector><option value="all">全部一级行业</option>${names.map(n=>`<option value="${safe(n)}"${n===selected?' selected':''}>${safe(n)}（${groups.get(n)?.size||0}只）</option>`).join('')}</select></label><label>排序 <select data-model-sector-sort title="按当前日期和筛选范围内的去重股票数排列行业；同行业保留原顺序；资金流模式按所示日期净流入额排序"><option value="default"${!['count','funds','funds_latest'].includes(state.modelSectorSort)?' selected':''}>默认顺序</option><option value="count"${state.modelSectorSort==='count'?' selected':''}>行业股票数从多到少</option>${fundsEnabled?`<option value="funds"${state.modelSectorSort==='funds'?' selected':''}>提醒当日主力净流入额从多到少</option><option value="funds_latest"${state.modelSectorSort==='funds_latest'?' selected':''}>最新交易日净流入（观察）</option>`:''}</select></label>`;
-    records.forEach(r=>{r.row.hidden=selected!=='all'&&r.sector!==selected});
+    bar.innerHTML=`<label>一级行业 <select data-model-sector><option value="all">全部一级行业</option>${names.map(n=>`<option value="${safe(n)}"${n===selected?' selected':''}>${safe(n)}（${groups.get(n)?.size||0}只）</option>`).join('')}</select></label>${secondaryIndustryControl(records,selected,state.modelSecondary,'data-model-secondary')}<label>排序 <select data-model-sector-sort title="按当前日期和筛选范围内的去重股票数排列行业；同行业保留原顺序；资金流模式按所示日期净流入额排序"><option value="default"${!['count','funds','funds_latest'].includes(state.modelSectorSort)?' selected':''}>默认顺序</option><option value="count"${state.modelSectorSort==='count'?' selected':''}>行业股票数从多到少</option>${fundsEnabled?`<option value="funds"${state.modelSectorSort==='funds'?' selected':''}>提醒当日主力净流入额从多到少</option><option value="funds_latest"${state.modelSectorSort==='funds_latest'?' selected':''}>最新交易日净流入（观察）</option>`:''}</select></label>`;
+    records.forEach(r=>{r.row.hidden=!industryMatches(r,selected,state.modelSecondary)});
     if(fundSort){
         records.forEach(record=>{const match=record.row.textContent.match(/20\d{2}[\/-]\d{2}[\/-]\d{2}/);record.flowDate=!latestFunds&&requested==='all'?(match?match[0].replace(/\//g,'-'):'unknown'):flowDate});
-        const snapshot=modelFundFlowSnapshot(flowDate),scope=records.filter(r=>selected==='all'||r.sector===selected);
+        const snapshot=modelFundFlowSnapshot(flowDate),scope=records.filter(r=>!r.row.hidden);
         const allCodes=new Set(scope.filter(r=>/^[036]/.test(r.code)&&r.sector!=='ETF').map(r=>r.code)),covered=[...allCodes].filter(code=>scope.some(r=>r.code===code&&modelFundFlowValue(code,r.flowDate)!=null)).length;
         const note=document.createElement('span');note.className='daily-note';
         note.textContent=(latestFunds?'最新交易日 '+formatDate(flowDate)+' 资金流（观察） · ':requested==='all'?'按各提醒当日资金流 · ':flowDate?formatDate(flowDate)+' 资金流 · ':'资金流 · ')+'覆盖 '+covered+'/'+allCodes.size+'只'+(snapshot.origin==='historical_backfill'?'（历史补录，非当时冻结排名）':covered<allCodes.size?'（缺当日数据待核验）':'');
@@ -5827,7 +5853,8 @@ function installModelSectorFilter(content,id,state){
             const value=modelFundFlowValue(record.code,record.flowDate);if(value!=null)label.style.color=value>0?'#dc2626':value<0?'#16a34a':'#64748b';cell.append(label);
         });
     }
-    bar.querySelector('[data-model-sector]').onchange=e=>{state.modelSector=e.target.value;draw()};
+    bar.querySelector('[data-model-sector]').onchange=e=>{state.modelSector=e.target.value;state.modelSecondary='all';draw()};
+    bar.querySelector('[data-model-secondary]').onchange=e=>{state.modelSecondary=e.target.value;draw()};
     bar.querySelector('[data-model-sector-sort]').onchange=e=>{state.modelSectorSort=e.target.value;draw()};
     if(id!=='d2_alert'){
         const window=modelHistoryDisplayWindow(state),label=document.createElement('label');
@@ -5837,10 +5864,6 @@ function installModelSectorFilter(content,id,state){
             state.weeklySignalDate=state.monthlySignalDate=state.macdDate=state.signalDate='latest';draw();
         };
         bar.prepend(label);
-    }
-    if(snapshot){
-        const asOf=document.createElement('span');asOf.className='daily-note';
-        asOf.textContent='概念按 '+snapshot+' 归属显示，可横滑查看';bar.append(asOf);
     }
     stickyControls.append(bar);
     // Keep complete row/detail groups and their handlers together. Counting uses
@@ -5871,7 +5894,6 @@ function installModelSectorFilter(content,id,state){
     }
 }
 style.textContent+=`.model-stock-sector{display:block!important;margin-top:5px;color:#64748b;font-size:12px;line-height:18px;white-space:normal}`;
-style.textContent+=`.model-business-concepts{display:block!important;max-width:175px;overflow-x:auto;white-space:nowrap!important;text-align:left;margin-top:3px;line-height:18px;font-size:12px;color:#28609a;scrollbar-width:thin}.model-business-concepts::-webkit-scrollbar{height:3px}.model-business-concepts::-webkit-scrollbar-thumb{background:#ccdaea;border-radius:2px}.model-business-concepts:focus{outline:1px solid #87aee5}`;
 
 function classIiArchiveFromSnapshots(payload){
     if(!Array.isArray(payload?.sessions))throw new Error('类二买原扫描归档不可用');
@@ -5906,11 +5928,15 @@ function classIiTrackingPanel(state){
     const latest=dateKey(archive.data_through);
     const dates=[...new Set([latest,...(dailyExtra.classIiTradingDates||dailyExtra.tradingDates||[]),...stocks.flatMap(row=>row.appearance_dates||[])].map(dateKey).filter(day=>day.length===8&&day<=latest))].sort().reverse().slice(0,30);
     const selected=state.secondDate==='all'?'all':dates.includes(state.secondDate)?state.secondDate:latest;
-    const sector=state.secondSector||'all',sectorOf=row=>sectors[row.code]||'未分类';
+    const sector=state.secondSector||'all',secondary=state.secondSecondary||'all';
+    const industry=row=>stockIndustry(row.code,row.name,sectors[row.code]);
+    const accepts=row=>industryMatches(industry(row),sector,secondary);
     const appearedOn=(row,day)=>(day!==latest||row.status==='当前有效')&&(row.appearance_dates||[]).some(value=>dateKey(value)===day);
     const candidates=stocks.filter(row=>selected==='all'?dates.some(day=>appearedOn(row,day)):appearedOn(row,selected));
-    const names=[...new Set(candidates.map(sectorOf))].sort((a,b)=>a==='未分类'?1:b==='未分类'?-1:a.localeCompare(b,'zh-CN'));
-    const shown=candidates.filter(row=>sector==='all'||sectorOf(row)===sector).map(row=>{
+    const scope=candidates.map(industry);
+    const names=[...new Set(scope.map(item=>item.sector))].sort((a,b)=>a==='未分类'?1:b==='未分类'?-1:a.localeCompare(b,'zh-CN'));
+    if(sector!=='all'&&!names.includes(sector))names.push(sector);
+    const shown=candidates.filter(accepts).map(row=>{
         const day=selected==='all'?dates.find(value=>appearedOn(row,value)):selected;
         const iso=`${day.slice(0,4)}-${day.slice(4,6)}-${day.slice(6,8)}`;
         // Never use a later pattern, source or rank to fill a missing historical day.
@@ -5940,7 +5966,7 @@ function classIiTrackingPanel(state){
         return `<tr id="class-ii-${safe(row.code)}">
             <td>${rank??'—'}${selected==='all'?`<small>${safe(formatDate(day))}</small>`:''}</td>
             <td><b>${safe(row.name)}</b><small>${safe(row.code)}</small>${sources.length?`<small>${safe(sources.join(' · '))}</small>`:''}</td>
-            <td>${safe(sectorOf(row))}</td>
+            <td>${safe(industry(row).label)}</td>
             <td>${d1==null||d2==null?'—':`${safe(d1)} → ${safe(d2)}`}</td>
             <td>${gap==null?'—':Math.abs(gap).toFixed(2)+'%'}</td>
             <td>${!Array.isArray(limits)?'—':limits.length?limits.map(day=>safe(formatDate(day))).join('<br>'):'无'}</td>
@@ -5950,9 +5976,9 @@ function classIiTrackingPanel(state){
     }).join('');
     const detail=stocks.find(row=>row.code===state.secondDetailCode),events=detail?triggers(detail):[];
     const modal=detail?`<div class="second-detail-modal class-ii-reminder-modal" data-class-ii-modal><section class="second-detail-dialog" role="dialog" aria-modal="true" aria-label="${safe(detail.name)}触发记录"><header class="second-detail-head"><h3>${safe(detail.name)} ${safe(detail.code)} · 触发记录</h3><button type="button" class="second-detail-close" data-class-ii-close aria-label="关闭">×</button></header>${events.length?`<div class="wrap"><table><thead><tr><th>触发时间</th><th>路径</th></tr></thead><tbody>${events.map(item=>`<tr><td>${safe(formatDateTime(item.confirmed_at))}</td><td>${safe(item.kind|| (item.source==='daily_kdj'?'旧版提醒':['ideal_m30_divergence','daily_kdj+ideal_m30_divergence'].includes(item.source)?'30分钟底背离':item.source||'原规则'))}</td></tr>`).join('')}</tbody></table></div>`:'<p>暂无触发记录。</p>'}</section></div>`:'';
-    const allDateCount=stocks.filter(row=>dates.some(day=>appearedOn(row,day))&&(sector==='all'||sectorOf(row)===sector)).length;
+    const allDateCount=stocks.filter(row=>dates.some(day=>appearedOn(row,day))&&accepts(row)).length;
     const allDateOption=`<option value="all"${selected==='all'?' selected':''}>全部日期 · ${allDateCount}只</option>`;
-    return `<section class="class-ii-tracking"><h2>类二买</h2><div class="daily-filters class-ii-controls"><label>入选日期 <select data-class-ii-date>${allDateOption}${dates.map(day=>{const count=stocks.filter(row=>appearedOn(row,day)&&(sector==='all'||sectorOf(row)===sector)).length;return `<option value="${day}"${day===selected?' selected':''}>${safe(formatDate(day))} · ${count}只</option>`}).join('')}</select></label><label>板块 <select data-class-ii-sector><option value="all"${sector==='all'?' selected':''}>全部板块</option>${names.map(name=>`<option value="${safe(name)}"${sector===name?' selected':''}>${safe(name)}</option>`).join('')}</select></label>${pageCount>1?`<button type="button" data-class-ii-page="${page-1}" ${page===0?'disabled':''}>上一页</button><span>${page+1} / ${pageCount}</span><button type="button" data-class-ii-page="${page+1}" ${page+1>=pageCount?'disabled':''}>下一页</button>`:''}</div>
+    return `<section class="class-ii-tracking"><h2>类二买</h2><div class="daily-filters class-ii-controls"><label>入选日期 <select data-class-ii-date>${allDateOption}${dates.map(day=>{const count=stocks.filter(row=>appearedOn(row,day)&&accepts(row)).length;return `<option value="${day}"${day===selected?' selected':''}>${safe(formatDate(day))} · ${count}只</option>`}).join('')}</select></label><label>一级行业 <select data-class-ii-sector><option value="all"${sector==='all'?' selected':''}>全部一级行业</option>${names.map(name=>`<option value="${safe(name)}"${sector===name?' selected':''}>${safe(name)}</option>`).join('')}</select></label>${secondaryIndustryControl(scope,sector,secondary,'data-class-ii-secondary')}${pageCount>1?`<button type="button" data-class-ii-page="${page-1}" ${page===0?'disabled':''}>上一页</button><span>${page+1} / ${pageCount}</span><button type="button" data-class-ii-page="${page+1}" ${page+1>=pageCount?'disabled':''}>下一页</button>`:''}</div>
         <div class="wrap"><table class="class-ii-table"><thead><tr><th>当日排名</th><th>股票</th><th>板块</th><th>D1 → D2</th><th>价差</th><th>上涨段涨停</th><th>G2 ≥ G1</th><th>触发记录</th></tr></thead>
         <tbody>${rows||'<tr><td colspan="8">所选日期没有已归档的有效股票。</td></tr>'}</tbody></table></div>${modal}
         <details class="model-help class-ii-notes" open><summary>模型说明</summary>${classIiRulesText()}
@@ -6306,13 +6332,14 @@ draw=function(){
     if(id==='second'){
         content.querySelectorAll('[data-class-ii-page]').forEach(button=>button.addEventListener('click',()=>{state.secondPage=Number(button.dataset.classIiPage);draw()}));
         content.querySelector('[data-class-ii-date]')?.addEventListener('change',event=>{state.secondDate=event.target.value;state.secondPage=0;state.secondDetailCode=null;draw()});
-        content.querySelector('[data-class-ii-sector]')?.addEventListener('change',event=>{state.secondSector=event.target.value;state.secondPage=0;draw()});
+        content.querySelector('[data-class-ii-sector]')?.addEventListener('change',event=>{state.secondSector=event.target.value;state.secondSecondary='all';state.secondPage=0;draw()});
+        content.querySelector('[data-class-ii-secondary]')?.addEventListener('change',event=>{state.secondSecondary=event.target.value;state.secondPage=0;draw()});
         content.querySelectorAll('[data-class-ii-reminders]').forEach(button=>button.addEventListener('click',()=>{state.secondDetailCode=button.dataset.classIiReminders;draw()}));
         const reminderModal=content.querySelector('[data-class-ii-modal]');
         if(reminderModal){const close=()=>{state.secondDetailCode=null;draw()};reminderModal.querySelector('[data-class-ii-close]').onclick=close;reminderModal.onclick=event=>{if(event.target===reminderModal)close()}}
         content.querySelectorAll('[data-class-ii-stock]').forEach(button=>button.addEventListener('click',()=>{
             const row=(dailyExtra.classIiTracking?.stocks||[]).find(item=>item.code===button.dataset.classIiStock);
-            state.secondDate=dateKey(row?.last_seen);state.secondSector='all';draw();
+            state.secondDate=dateKey(row?.last_seen);state.secondSector='all';state.secondSecondary='all';draw();
             document.getElementById(`class-ii-${button.dataset.classIiStock}`)?.scrollIntoView({block:'center'});
         }));
     }
@@ -6381,7 +6408,7 @@ draw=function(){
     document.documentElement.style.setProperty('--d2-inner-tabs-sticky-height',d2InnerTabBar?`${Math.ceil(d2InnerTabBar.getBoundingClientRect().height)}px`:'0px');
     const ref=document.getElementById('dailyReference');if(ref)ref.onchange=()=>{state.reference=ref.value;state.date='latest';state.secondDetailCode=null;draw()};
     content.querySelectorAll('[data-lookup-view]').forEach(button=>button.onclick=()=>{state.lookupView=button.dataset.lookupView;draw()});
-    const sectorSearch=content.querySelector('[data-sector-lookup]');if(sectorSearch){const search=e=>{e?.preventDefault();state.lookupSector=sectorSearch.elements.sector.value;state.lookupSectorMonth=sectorSearch.elements.month.value;state.lookupSectorLevel=sectorSearch.elements.level.value;state.lookupSectorLegacy=sectorSearch.elements.legacy.checked;state.lookupSectorModels=[...sectorSearch.querySelectorAll('input[name="models"]:checked')].map(e=>e.value);draw()};sectorSearch.onsubmit=search;sectorSearch.onchange=search}
+    const sectorSearch=content.querySelector('[data-sector-lookup]');if(sectorSearch){const search=e=>{e?.preventDefault();state.lookupSecondary=e?.target===sectorSearch.elements.sector?'all':sectorSearch.elements.secondary.value;state.lookupSector=sectorSearch.elements.sector.value;state.lookupSectorMonth=sectorSearch.elements.month.value;state.lookupSectorLevel=sectorSearch.elements.level.value;state.lookupSectorLegacy=sectorSearch.elements.legacy.checked;state.lookupSectorModels=[...sectorSearch.querySelectorAll('input[name="models"]:checked')].map(e=>e.value);draw()};sectorSearch.onsubmit=search;sectorSearch.onchange=search}
     content.querySelector('[data-stock-lookup-form]')?.addEventListener('submit',event=>{
         event.preventDefault();state.stockQuery=event.currentTarget.elements.stock.value.trim();state.stockIncludeLegacy=event.currentTarget.elements.includeLegacy?.checked!==false;state.lookupTriggerKey=null;draw();
     });
