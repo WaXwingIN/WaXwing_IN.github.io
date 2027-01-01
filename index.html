@@ -3879,10 +3879,14 @@ function newCyclePanel(id,state,render){
     var confirmedWeek=w&&base.version==='weekly-consolidation-divergence-v8';
     var rates=dailyExtra.shortCycleAlertRates;
     if(confirmedWeek){
-        const current=event=>event.rule_version==='daily-intraday-bottom-2027-v1'&&f[event.code]===String(event.triggered_at).slice(0,10);
-        if(rates)dailyExtra.shortCycleAlertRates={...rates,events:(rates.events||[]).filter(current)};
+        // Match the frozen weekly event selected by new_cycle_view. Its rule
+        // and evidence stay attached even if the current model has changed.
+        const frozenWeekEvent=event=>event.model==='周线盘整背驰一买'&&
+            (event.rule_version==='daily-intraday-bottom-2027-v1'||event.rule_version==='model-weekly-minute-bottom-v1')&&
+            !!f[event.code]&&f[event.code]===String(event.triggered_at).slice(0,10);
+        if(rates)dailyExtra.shortCycleAlertRates={...rates,events:(rates.events||[]).filter(frozenWeekEvent)};
         if(pool)dailyExtra.modelPoolFunnels={...pool,rows:(pool.rows||[]).filter(row=>
-            row.model!=='周线盘整背驰一买'||(row.event&&current(row.event)))};
+            row.model!=='周线盘整背驰一买'||(row.event&&frozenWeekEvent(row.event)))};
     }
     try{
         dailyExtra[key]=copy;
