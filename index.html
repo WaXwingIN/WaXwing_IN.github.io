@@ -1689,7 +1689,7 @@ async function initializeD2Data(){
     }
     if(!initialD2DataPromise)initialD2DataPromise=(async()=>{
         restoreD2DisplayCache();
-        await Promise.all(publicCloudPage?[refreshD2MonitorData(),refreshD2HistoryData()]:[refreshD2MonitorData(),refreshD2HistoryData(),refreshD2ManualExclusions(),refreshD2ManualApprovals()]);
+        await Promise.all(publicCloudPage?[refreshD2MonitorData(),refreshD2HistoryData()]:[refreshD2MonitorData(),refreshD2HistoryData(),refreshD2ManualExclusions()]);
         d2DataInitialized=true;
         updatePageMeta();
         renderDailyNavigation(activeDaily);
@@ -2065,7 +2065,7 @@ function initializeD2DataInBackground(){
 }
 let dailySecondIntraday=null; // Retired model: keep archived render helpers inert.
 try{localStorage.removeItem('waxwing_trade_manager_v1')}catch(_error){}
-const dailyModels=[['d2_alert','D2第二回调双路径提醒'],['holding_pool','持有跟踪池'],['stock_lookup','股票检索'],['second','类二买'],['legacy_history','已停用模型历史'],['sixty_minute_macd','60分钟MACD底背离选股法'],['daily_macd','日线MACD底背离选股法'],['weekly_first','周线类二买'],['weekly_consolidation_first','周线盘整背驰一买'],['monthly_consolidation_first','月线盘整背驰一买']];
+const dailyModels=[['d2_alert','D2 30分钟底背离提醒'],['holding_pool','持有跟踪池'],['stock_lookup','股票检索'],['second','类二买'],['legacy_history','已停用模型历史'],['sixty_minute_macd','60分钟MACD底背离选股法'],['daily_macd','日线MACD底背离选股法'],['weekly_first','周线类二买'],['weekly_consolidation_first','周线盘整背驰一买'],['monthly_consolidation_first','月线盘整背驰一买']];
 const SECOND_CENTER_MIN=73;
 const dailyState=new Map();
 const dailyNav=document.querySelector('main > .tabs');
@@ -2087,7 +2087,7 @@ try{const initialUrl=new URL(location.href);if(initialUrl.searchParams.has('mode
 const modelName=()=> '首踩10日线';
 const stateFor=id=>{if(!dailyState.has(id)){const second=id==='second',sortKey=second?'d2_distance':'rank',sortDirection=1,weekly=id==='weekly_first'||id==='weekly_consolidation_first';dailyState.set(id,{date:'latest',reference:id==='limit1'?'001299':'002155',sortKey,sortDirection,sortStack:[{key:sortKey,direction:sortDirection}],combineSort:false,expandAll:second,secondDetailCode:null,shortCycleFilter:weekly?'appeared':'all',funnelLevel:id==='holding_pool'?'strong':'raw'})}return dailyState.get(id)};
 if(location.hash==='#d2-ai'){activeDaily='d2_alert';stateFor('d2_alert').d2Section='ai'}
-if(location.hash==='#d2-ideal')stateFor('d2_alert').d2Section='ideal';
+if(location.hash==='#d2-ideal'){activeDaily='d2_alert';stateFor('d2_alert').d2Section='alerts'}
 if(location.hash==='#d2-bottom'){activeDaily='d2_alert';stateFor('d2_alert').d2Section='bottom'}
 if(location.hash==='#d2-second-bottom'){activeDaily='d2_alert';stateFor('d2_alert').d2Section='second-bottom'}
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2167,10 +2167,9 @@ style.textContent+='.second-minute-spotlight{margin:15px 0;padding:16px;border:2
 style.textContent+='.second-minute-table .second-minute-col{position:sticky;left:0;z-index:3;box-sizing:border-box;width:170px;min-width:170px;max-width:170px;white-space:normal;background:#fff}.second-minute-table th.second-minute-col{z-index:6;background:#eef2f7}.second-minute-table .stock-sticky{left:170px}.second-minute-table .second-minute-row .second-minute-col,.second-minute-table .second-minute-row .stock-sticky{background:#fff7ed}.second-minute-table .second-minute-col small{display:block;margin-top:4px;color:#64748b}';
 style.textContent+='.d2-push-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:12px 0;padding:11px 13px;border:1px solid #cbd5e1;border-radius:9px;background:#fff}.d2-push-tools strong{margin-right:auto;color:#334155}.d2-notification-test{padding:8px 12px;border:0;border-radius:7px;background:#2563eb;color:#fff;font:inherit;font-weight:800;cursor:pointer}.d2-notification-test:hover{background:#1d4ed8}.d2-push-status{flex:1 0 100%;padding-top:7px;border-top:1px solid #e2e8f0;color:#64748b;font-size:13px;line-height:1.5}.d2-push-status.success{color:#15803d;font-weight:700}.d2-push-status.error{color:#b91c1c;font-weight:700}@media(max-width:700px){.d2-push-tools{align-items:stretch;flex-direction:column}.d2-push-tools strong{margin-right:0}.d2-push-tools button{width:100%}}';
 style.textContent+='.d2-manual-delete{float:right;margin:0 0 7px 9px;padding:5px 9px;border:1px solid #ef4444;border-radius:6px;background:#fff;color:#b91c1c;font:inherit;font-size:12px;font-weight:800;cursor:pointer}.d2-manual-delete:hover{background:#fee2e2}.d2-exclusion-manager{margin:10px 0;padding:8px 11px;border:1px solid #cbd5e1;border-radius:8px;background:#fff}.d2-exclusion-manager summary{cursor:pointer;color:#475569;font-weight:800}.d2-exclusion-list{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}.d2-exclusion-restore{padding:5px 8px;border:1px solid #94a3b8;border-radius:6px;background:#f8fafc;color:#334155;font:inherit;font-size:12px;cursor:pointer}.d2-exclusion-note{display:block;margin-top:7px;color:#64748b;font-size:12px}';
-style.textContent+='.d2-routing-badge{display:inline-flex;margin:0 0 8px;padding:4px 8px;border-radius:999px;font-size:12px;font-weight:900}.d2-routing-badge.auto{background:#dcfce7;color:#166534}.d2-routing-badge.manual{background:#fef3c7;color:#92400e}.d2-manual-hero{margin:14px 0;padding:15px 17px;border:2px solid #f59e0b;border-left-width:7px;border-radius:11px;background:#fffbeb;color:#78350f}.d2-manual-hero h2{margin:0 0 7px;color:#92400e}.d2-manual-hero p{margin:0;line-height:1.65}';
-style.textContent+='.d2-manual-review-page .d2-proximity-list,.d2-manual-review-page .d2-history-minute-list{grid-template-columns:repeat(2,minmax(0,1fr))}.d2-manual-review-page .d2-proximity-item,.d2-manual-review-page .d2-history-minute-card{box-sizing:border-box;width:100%;min-width:0}.d2-manual-review-page .d2-condition-table{width:100%}@media(max-width:900px){.d2-manual-review-page .d2-proximity-list,.d2-manual-review-page .d2-history-minute-list{grid-template-columns:minmax(0,1fr)}}';
+style.textContent+='.d2-routing-badge{display:inline-flex;margin:0 0 8px;padding:4px 8px;border-radius:999px;font-size:12px;font-weight:900}.d2-routing-badge.auto{background:#dcfce7;color:#166534}.d2-routing-badge.manual{background:#fef3c7;color:#92400e}';
 style.textContent+='.d2-proximity-modal .d2-proximity-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.d2-proximity-modal .d2-proximity-item{box-sizing:border-box;min-width:0}@media(max-width:700px){.d2-proximity-modal .d2-proximity-list{grid-template-columns:minmax(0,1fr)}}';
-style.textContent+='.d2-inner-tabs{flex-wrap:wrap}.d2-ideal-branch-page .d2-proximity-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}@media(max-width:900px){.d2-ideal-branch-page .d2-proximity-list{grid-template-columns:minmax(0,1fr)}}';
+style.textContent+='.d2-inner-tabs{flex-wrap:wrap}';
 style.textContent+='.daily-tabs .standalone-model-link{display:inline-flex;align-items:center;padding:6px 12px;min-height:34px;white-space:nowrap;font-weight:600;border:1px solid #b8d7d4;border-radius:8px;background:#f0f9f8;color:#08746c;font-size:14px;text-decoration:none}';
 style.textContent+='.d2-inner-tabs{position:sticky;top:var(--daily-sticky-controls-height,0px);z-index:19;display:flex;gap:6px;box-sizing:border-box;width:100%;margin:0;padding:5px;border-bottom:1px solid #cbd5e1;background:#f1f5f9}.d2-inner-tabs button{padding:8px 14px;border:0;border-radius:7px;background:transparent;color:#475569;font:inherit;font-weight:900;cursor:pointer}.d2-inner-tabs button[aria-selected=true]{background:#2563eb;color:#fff}.d2-manual-approve{float:right;margin:0 0 8px 9px;padding:7px 11px;border:0;border-radius:7px;background:#16a34a;color:#fff;font:inherit;font-size:12px;font-weight:900;cursor:pointer}.d2-manual-approve:hover{background:#15803d}.d2-manual-approved{float:right;margin:0 0 8px 9px;padding:5px 9px;border-radius:999px;background:#dcfce7;color:#166534;font-size:12px;font-weight:900}@media(max-width:640px){.d2-inner-tabs button{flex:1}.d2-manual-approve,.d2-manual-approved{float:none;display:inline-flex;margin:0 7px 8px 0}}';
 style.textContent+='.weekly-near-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0;padding:13px 16px;border:2px solid #f59e0b;border-radius:10px;background:#fffbeb;color:#92400e}.weekly-near-banner button,.weekly-near-close{padding:8px 13px;border:0;border-radius:7px;background:#d97706;color:#fff;font:inherit;font-weight:800;cursor:pointer}.weekly-near-modal{position:fixed;inset:0;z-index:1120;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(15,23,42,.65)}.weekly-near-dialog{width:min(780px,95vw);max-height:88vh;overflow:auto;padding:22px;border:3px solid #f59e0b;border-radius:12px;background:#fff}.weekly-near-dialog h3{margin:0 0 8px}.weekly-near-dialog p{color:#64748b}.weekly-near-list{display:grid;gap:8px;margin:15px 0}.weekly-near-list div{padding:9px 11px;border:1px solid #fcd34d;border-radius:7px;background:#fffbeb}.weekly-near-close{width:100%}@media(max-width:700px){.weekly-near-banner{align-items:stretch;flex-direction:column}}';
@@ -2417,25 +2416,45 @@ function d2Eligible(row){
     const g2Day=String(s.G2?.date||'').slice(0,10),d2Day=String(s.D2?.date||'').slice(0,10);
     return secondCenterEligible(row)&&g2Day.length===10&&d2Day.length===10&&g2Day<d2Day;
 }
-function d2KdjEligible(row){return row?.d2_kdj_alert_eligible===true&&Number(row?.daily_kdj?.d)>=49&&Number(row?.daily_kdj?.j)<=20}
 const D2_IDEAL_M30_RULE='d2-green-red-green-price-dif-dea-intrabar-v11';
 const D2_PREVIOUS_IDEAL_M30_RULE='d2-adjacent-double-bottom-divergence-no-fractal-v9';
 const D2_LEGACY_IDEAL_M30_RULE='adjacent-double-bottom-divergence-then-m30-fractal-v8';
 function sameTradingDay(left,right){return String(left||'').slice(0,10)===String(right||'').slice(0,10)}
 function divergenceFractalOrderValid(divergenceAt,fractal={}){const pivot=fractal['发生时间'],confirmed=fractal['确认时间'];return !!divergenceAt&&!!pivot&&!!confirmed&&String(pivot)<String(confirmed)&&(sameTradingDay(divergenceAt,pivot)||String(divergenceAt)<String(pivot))}
-function d2IdealM30Eligible(row){const signal=row?.d2_ideal_m30_divergence||{},low=signal.low2||{},first=signal.low1||{},fractal=signal.bottom_fractal||{},numeric=[first.price,first.dif,first.dea,low.price,low.dif,low.dea].every(value=>value!=null&&Number.isFinite(Number(value))),current=[D2_IDEAL_M30_RULE,'d2-green-red-green-price-dif-dea-intrabar-v10'].includes(signal.rule_version)&&numeric&&Number(low.price)<Number(first.price)&&Number(low.dif)>=Number(first.dif)&&Number(low.dea)>=Number(first.dea);return signal.status==='active'&&signal.triggered_on_scan_date===true&&!!signal.confirmed_at&&(current||signal.rule_version===D2_PREVIOUS_IDEAL_M30_RULE||(signal.rule_version===D2_LEGACY_IDEAL_M30_RULE&&divergenceFractalOrderValid(low.confirm_time,fractal)))}
-function d2AlertGateEligible(row){return d2Eligible(row)&&(d2KdjEligible(row)||d2IdealM30Eligible(row))}
-function d2AutoBuyEligible(row){return d2Eligible(row)&&d2IdealM30Eligible(row)}
+function d2IdealM30Eligible(row){const signal=row?.d2_ideal_m30_divergence||{},low=signal.low2||{},first=signal.low1||{},fractal=signal.bottom_fractal||{},numeric=[first.price,first.dif,first.dea,low.price,low.dif,low.dea].every(value=>value!=null&&Number.isFinite(Number(value))),current=[D2_IDEAL_M30_RULE,'d2-green-red-green-price-dif-dea-intrabar-v10'].includes(signal.rule_version)&&numeric&&Number(low.price)>0&&Number(low.price)<Number(first.price)&&Number(low.dif)>=Number(first.dif)&&Number(low.dea)>=Number(first.dea);return signal.status==='active'&&signal.triggered_on_scan_date===true&&!!signal.confirmed_at&&(current||signal.rule_version===D2_PREVIOUS_IDEAL_M30_RULE||(signal.rule_version===D2_LEGACY_IDEAL_M30_RULE&&divergenceFractalOrderValid(low.confirm_time,fractal)))}
+function d2AlertGateEligible(row){return d2Eligible(row)&&d2IdealM30Eligible(row)}
+function d2AutoBuyEligible(row){return d2AlertGateEligible(row)}
 function d2IdealTimingText(ideal={},fallbackAt=''){
     const at=formatDateTime(ideal.confirmed_at||fallbackAt),low=ideal.low2||{},first=ideal.low1||{};
+    if(!low.time&&!ideal.intrabar)return '确认 '+at;
     const timing=ideal.intrabar?`盘中首次观察 ${at}（本根30分钟K线收盘 ${formatDateTime(ideal.bar_closes_at)}）`:
         `低点K线 ${formatBarTime(low.time)}；${ideal.rule_version===D2_PREVIOUS_IDEAL_M30_RULE?'原确认':'确认'} ${at}`;
     return timing+(first.dif!=null&&low.dif!=null?`；DIF ${d2Value(first.dif,4)} → ${d2Value(low.dif,4)}`:'')+
         (first.dea!=null&&low.dea!=null?`；DEA ${d2Value(first.dea,4)} → ${d2Value(low.dea,4)}`:'');
 }
-function d2ManualReviewEligible(row,date){return d2AlertGateEligible(row)&&!d2AutoBuyEligible(row)&&!d2ManuallyApproved(row?.code,date)}
 function d2PoolAvailableAt(row){const trigger=String(row?.d2_near_d1_triggered_at||'');if(row?.d2_near_d1_trigger_precision==='second'&&trigger)return trigger;if(row?.d2_near_d1_trigger_precision==='date'&&trigger.length===10)return `${trigger} 15:00:00`;const day=String(row?.episode_start_date||row?.structure?.D2?.date||'').slice(0,10);return day?`${day} 15:00:00`:''}
-function d2EffectiveConfirmedAt(row){if(row?._notificationConfirmedAt)return row._notificationConfirmedAt;const pool=d2PoolAvailableAt(row);if(!pool||!d2AlertGateEligible(row))return '';const candidates=[];if(d2KdjEligible(row)){const day=String(row?.daily_kdj?.date||'').slice(0,10),kdjAt=row?.d2_kdj_first_eligible_at||(day?`${day} 15:00:00`:'');if(kdjAt)candidates.push([pool,kdjAt].sort().reverse()[0])}if(d2IdealM30Eligible(row))candidates.push([pool,row.d2_ideal_m30_divergence.confirmed_at].sort().reverse()[0]);return candidates.sort()[0]||''}
+function d2EffectiveConfirmedAt(row){
+    if(row?._notificationConfirmedAt)return row._notificationConfirmedAt;
+    const pool=d2PoolAvailableAt(row);
+    if(!pool||!d2AlertGateEligible(row))return '';
+    return [pool,row.d2_ideal_m30_divergence.confirmed_at].sort()[1];
+}
+// Project a legacy joint trigger onto the independently recorded M30 instant.
+// Do not change the archived identity, first observation or original trigger.
+function d2M30Event(event){
+    const source=event?.alert_gate_source||event?.source;
+    if(source==='ideal_m30_divergence')return event;
+    if(source!=='daily_kdj+ideal_m30_divergence')return null;
+    const at=event.ideal_m30_divergence?.confirmed_at||event.auto_buy_confirmed_at;
+    if(!at||!event.confirmed_at||!sameTradingDay(at,event.confirmed_at))return null;
+    const confirmed=[event.confirmed_at,at].sort()[1];
+    if(confirmed===event.confirmed_at)return event;
+    return {...event,original_confirmed_at:event.confirmed_at,confirmed_at:confirmed,outcomes:undefined};
+}
+function d2M30ReplayDays(){
+    return (dailyExtra.d2Replay?.days||[]).map(day=>({...day,replay_rows:(day.replay_rows||[])
+        .map(d2M30Event).filter(row=>row&&!d2ManuallyExcluded(row.code,day.date))}));
+}
 function d2CombinedSignalFresh(row,_signal,scanAt){return d2SignalFresh({confirmed_at:d2EffectiveConfirmedAt(row)},scanAt)}
 function d2SignalFresh(signal,scanAt){const confirmed=Date.parse(String(signal?.confirmed_at||'').replace(' ','T')),scan=Date.parse(String(scanAt||'').replace(' ','T'));return Number.isFinite(confirmed)&&Number.isFinite(scan)&&scan>=confirmed&&scan-confirmed<=45*60000}
 function d2Signed(value,digits=2){if(value==null||value==='')return '--';const number=Number(value);return Number.isFinite(number)?`${number>0?'+':''}${number.toFixed(digits)}%`:'--'}
@@ -2454,7 +2473,6 @@ function d2CenterSimilarity(code,date,...sources){
     return candidates.filter(matches).flatMap(row=>[row.center_similarity,...(row.d2_alert_events||[]).map(event=>event.center_similarity)]).filter(valid).map(Number).find(Number.isFinite)??null;
 }
 const D2_MANUAL_EXCLUSION_KEY='waxwing_d2_daily_exclusions_v2';
-const D2_MANUAL_APPROVAL_KEY='waxwing_d2_manual_approvals_v1';
 function d2NormalizeManualExclusions(items){
     return (Array.isArray(items)?items:[]).filter(item=>item&&item.code&&item.date).map(item=>({...item,date:String(item.date).slice(0,10),code:String(item.code).padStart(6,'0')}));
 }
@@ -2472,29 +2490,7 @@ function d2ManualExclusions(){
     return [...merged.values()];
 }
 function d2ManuallyExcluded(code,date){const normalized=String(code||'').padStart(6,'0'),day=String(date||'').slice(0,10);return !!day&&d2ManualExclusions().some(item=>item.code===normalized&&item.date===day)}
-function d2NormalizeManualApprovals(items){
-    return (Array.isArray(items)?items:[]).filter(item=>item&&item.code&&item.date&&item.approved_at).map(item=>({...item,date:String(item.date).slice(0,10),code:String(item.code).padStart(6,'0')}));
-}
-function d2LocalManualApprovals(){try{return d2NormalizeManualApprovals(JSON.parse(localStorage.getItem(D2_MANUAL_APPROVAL_KEY)||'[]'))}catch(_error){return []}}
-function d2SharedManualApprovals(){return d2NormalizeManualApprovals(dailyExtra.d2ManualApprovals?.items||dailyExtra.d2ManualApprovals)}
-function d2ManualApprovals(){if(publicCloudPage)return [];const merged=new Map();for(const item of [...d2SharedManualApprovals(),...d2LocalManualApprovals()]){const key=`${item.date}|${item.code}`,prior=merged.get(key);if(!prior||String(item.approved_at)>String(prior.approved_at))merged.set(key,item)}return [...merged.values()]}
-function d2ManualApproval(code,date){const normalized=String(code||'').padStart(6,'0'),day=String(date||'').slice(0,10);return d2ManualApprovals().find(item=>item.code===normalized&&item.date===day)||null}
-function d2ManuallyApproved(code,date){return !!d2ManualApproval(code,date)}
-function d2LocalDateTime(now=new Date()){const part=value=>String(value).padStart(2,'0');return `${now.getFullYear()}-${part(now.getMonth()+1)}-${part(now.getDate())} ${part(now.getHours())}:${part(now.getMinutes())}:${part(now.getSeconds())}`}
-function addD2ManualApproval(code,name,date,alertConfirmedAt,signalClose){
-    const normalized=String(code||'').padStart(6,'0'),day=String(date||'').slice(0,10);
-    if(!day)return;
-    const items=d2LocalManualApprovals().filter(item=>item.code!==normalized||item.date!==day);
-    items.push({date:day,code:normalized,name:String(name||''),approved_at:d2LocalDateTime(),alert_confirmed_at:String(alertConfirmedAt||''),signal_close:signalClose??null,source:'manual_review'});
-    try{localStorage.setItem(D2_MANUAL_APPROVAL_KEY,JSON.stringify(items))}catch(_error){}
-}
-function d2AutoPoolEligible(row,date){return d2Eligible(row)&&(d2AutoBuyEligible(row)||d2ManuallyApproved(row?.code,date))}
-function d2ManualApprovalButton(row,date){
-    if(publicCloudPage)return '';
-    const day=String(date||'').slice(0,10),approval=d2ManualApproval(row?.code,day);
-    if(approval)return `<span class="d2-manual-approved" title="人工通过 ${safe(formatDateTime(approval.approved_at))}">✓ 已人工通过，进入自动池</span>`;
-    return `<button type="button" class="d2-manual-approve" data-d2-manual-approve="${safe(String(row?.code||'').padStart(6,'0'))}" data-d2-manual-name="${safe(row?.name||'')}" data-d2-manual-date="${safe(day)}" data-d2-manual-confirmed="${safe(row?.confirmed_at||d2EffectiveConfirmedAt(row)||'')}" data-d2-manual-close="${safe(row?.outcomes?.signal_close??row?.close??'')}">人工筛选通过，加入自动池</button>`;
-}
+
 function d2DisplaySnapshot(){
     const snapshot=d2AlertSnapshot(),day=snapshot.session?.date,confirmed=dailyExtra.d2ConfirmedReminders;
     const rows=new Map(snapshot.rows.map(row=>[String(row.code).padStart(6,'0'),row]));
@@ -2504,16 +2500,17 @@ function d2DisplaySnapshot(){
         const match=archivedEvents.find(item=>String(item.row.code)===String(record.row.code)&&item.event.event_key&&item.event.event_key===record.event.event_key&&item.event.center_similarity===record.event.center_similarity);
         return match?.event.structure?{...record,event:{...record.event,structure:match.event.structure,structure_evidence:match.event.structure_evidence}}:record;
     })];
-    for(const record of records){
+    for(const item of records){
+        const event=d2M30Event(item.event);
+        if(!event)continue;
+        const record={...item,event,events:(item.events||[event]).map(d2M30Event).filter(Boolean)};
         if(d2ManuallyExcluded(record.row.code,day))continue;
         const live=(snapshot.candidates||[]).find(row=>String(row.code).padStart(6,'0')===String(record.row.code).padStart(6,'0'));
         const frozen=record.event.structure?record.event:{...record.row,center_similarity:record.event.center_similarity??record.row.center_similarity};
         if(frozen.alert_extension_only||frozen.observation_only||frozen.structure?.observation_only)continue;
         if(!d2Eligible(frozen.structure?frozen:live))continue;
-        const ideal=['ideal_m30_divergence','daily_kdj+ideal_m30_divergence'].includes(record.event.source);
-        const code=String(record.row.code).padStart(6,'0'),prior=rows.get(code);
-        if(!ideal&&prior&&d2DisplayIdeal(prior))continue;
-        rows.set(code,{...record.row,code,_confirmedRecord:record,_historicalIdeal:ideal});
+        const code=String(record.row.code).padStart(6,'0');
+        rows.set(code,{...record.row,code,_confirmedRecord:record,_historicalIdeal:true});
     }
     const displayed=[...rows.values()].sort(compareD2Rows);
     return {...snapshot,rows:displayed,summary:displayed.slice(0,5).map(row=>`${row.name} ${row.code}`).join('、')+(displayed.length>5?` 等${displayed.length}只`:'')};
@@ -2535,15 +2532,13 @@ function mergeD2AiMembership(payload){
 function d2AiApplication(row){const value=d2AiMembership();return !!value&&value.codes.includes(String(row?.code||'').padStart(6,'0'))}
 function d2AiPriority(a,b){return Number(d2AiApplication(b?.row||b))-Number(d2AiApplication(a?.row||a))}
 function d2AiBadge(row){const value=d2AiMembership();return d2AiApplication(row)?`<small class="d2-ai-application"><strong>AI应用优先</strong> · 板块归属 ${safe(formatDate(value.membership_date))}</small>`:''}
-function d2AiArchivedEvents(){return d2ArchivedEvents().filter(item=>d2AiApplication(item.row)&&d2Eligible(item.event)&&['daily_kdj','ideal_m30_divergence','daily_kdj+ideal_m30_divergence'].includes(item.event.source))}
+function d2AiArchivedEvents(){return d2ArchivedEvents().filter(item=>d2AiApplication(item.row)&&d2Eligible(item.event))}
 function d2AiScopeRows(state){
     const snapshot=d2DisplaySnapshot(),selected=d2SelectedScope(state);
     return selected==='latest'||selected===snapshot.session?.date?snapshot.rows.filter(d2AiApplication):d2ArchivedStockGroups(d2AiArchivedEvents().filter(item=>selected==='all'||item.date===selected)).map(item=>item.row);
 }
 function d2SourceSummary(row,date,event=null,events=null,archiveEvent=true){
-    const labels={'daily_kdj':'日线KDJ','ideal_m30_divergence':'30分钟理想MACD底背离','daily_kdj+ideal_m30_divergence':'日线KDJ＋30分钟理想底背离'};
-    const kdj=!event&&d2KdjEligible(row),ideal=!event&&d2IdealM30Eligible(row);
-    const source=event?(labels[event.source||event.alert_gate_source]||'未归档'):labels[kdj&&ideal?'daily_kdj+ideal_m30_divergence':ideal?'ideal_m30_divergence':kdj?'daily_kdj':'']||'尚未触发提醒';
+    const source=(event?d2M30Event(event):d2IdealM30Eligible(row))?'30分钟MACD底背离':event?'未归档':'尚未触发提醒';
     // A confirmed discovery uses its frozen price, never a later row's quote.
     const price=event?event.close_at_scan:row.close;
     const priceText=price!=null&&price!==''&&Number.isFinite(Number(price))&&Number(price)>0?d2Value(price):event?'未归档':'待行情核验';
@@ -2559,13 +2554,12 @@ function d2DisplayCard(row,snapshot){
     if(!row._confirmedRecord)return d2Card(row,snapshot.scanAt,true,snapshot.offline,snapshot.session?.date);
     const record=row._confirmedRecord,live=snapshot.candidates.find(item=>String(item.code)===String(row.code));
     const centerSimilarity=d2CenterSimilarity(row.code,record.date,record.event,live,row);
-    const latest=live&&d2Eligible(live)&&(row._historicalIdeal?d2IdealM30Eligible(live):d2KdjEligible(live));
-    const state=snapshot.payload?.feed_only?'<p class="daily-note">已同步当日确认提醒；完整候选扫描状态待页面数据更新。</p>':`<details><summary>最新扫描状态</summary><small>${latest?'最新扫描仍符合该分支条件。':'最新扫描条件已变化；当日已确认提醒保留。'} 扫描 ${safe(formatDateTime(snapshot.scanAt))}</small></details>`;
-    const approval=live&&!row._historicalIdeal&&d2ManualReviewEligible(live,record.date)?d2ManualApprovalButton(live,record.date):'';
-    const tracked=d2TrackingStatus(row.code,record.date),badge=tracked?`已入跟踪池 · ${safe(tracked.status)}`:row._historicalIdeal?'已确认买入提醒':'需人工筛选';
-    return `<div class="d2-proximity-item">${d2ManualDeleteButton(row.code,row.name,record.date)}${approval}<span class="d2-routing-badge ${row._historicalIdeal?'auto':'manual'}">${badge}</span><b class="d2-stock-title">${safe(row.name)} ${safe(row.code)}${record.event.class_ii_rule==='class-ii-four-strokes-v2'?'':`（中枢评分 ${d2Value(centerSimilarity)}）`}</b>${d2SourceSummary(row,record.date,record.event,record.events)}<small>提醒确认 ${safe(formatDateTime(record.event.confirmed_at))}</small>${d2ConditionList(d2ArchivedConditionChecks(record.event,record.date),true,row.code,record.date)}${state}${d2ArchivedSignalDetail(record.event,row.code,row.name,record.date,false)}</div>`;
+    const latest=live&&d2AlertGateEligible(live);
+    const state=snapshot.payload?.feed_only?'<p class="daily-note">已同步当日确认提醒；完整候选扫描状态待页面数据更新。</p>':`<details><summary>最新扫描状态</summary><small>${latest?'最新扫描仍满足提醒条件。':'最新扫描条件已变化；当日已确认提醒保留。'} 扫描 ${safe(formatDateTime(snapshot.scanAt))}</small></details>`;
+    const tracked=d2TrackingStatus(row.code,record.date),badge=tracked?`已入跟踪池 · ${safe(tracked.status)}`:'已触发提醒';
+    return `<div class="d2-proximity-item">${d2ManualDeleteButton(row.code,row.name,record.date)}<span class="d2-routing-badge auto">${badge}</span><b class="d2-stock-title">${safe(row.name)} ${safe(row.code)}${record.event.class_ii_rule==='class-ii-four-strokes-v2'?'':`（中枢评分 ${d2Value(centerSimilarity)}）`}</b>${d2SourceSummary(row,record.date,record.event,record.events)}<small>提醒确认 ${safe(formatDateTime(record.event.confirmed_at))}</small>${d2ConditionList(d2ArchivedConditionChecks(record.event,record.date),true,row.code,record.date)}${state}${d2ArchivedSignalDetail(record.event,row.code,row.name,record.date,false)}</div>`;
 }
-function d2SelectedScope(state){return state[state.d2Section==='manual'?'manualDate':state.d2Section==='ideal'?'idealDate':'alertDate']||'latest'}
+function d2SelectedScope(state){return (state.d2Section==='ideal'?state.idealDate:state.alertDate)||'latest'}
 function d2BeijingDate(now=new Date()){
     const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
     const part=name=>parts.find(item=>item.type===name).value;
@@ -2582,18 +2576,16 @@ function d2ScopeRows(state){
     const selected=d2SelectedScope(state),snapshot=d2DisplaySnapshot();
     if(selected==='latest'||selected===snapshot.session?.date)return {day:snapshot.session?.date,rows:snapshot.rows};
     const groups=d2ArchivedStockGroups(d2ArchivedEvents().filter(item=>item.date===selected));
-    const rows=groups.map(g=>({...g.row,_historicalIdeal:['ideal_m30_divergence','daily_kdj+ideal_m30_divergence'].includes(g.event.source)}));
-    for(const event of (dailyExtra.d2Replay?.days||[]).find(d=>d.date===selected)?.replay_rows||[]){
+    const rows=groups.map(g=>({...g.row,_historicalIdeal:true}));
+    for(const event of d2M30ReplayDays().find(d=>d.date===selected)?.replay_rows||[]){
         if(d2ManuallyExcluded(event.code,selected)||rows.some(r=>r.code===event.code))continue;
-        rows.push({...event,_historicalIdeal:['ideal_m30_divergence','daily_kdj+ideal_m30_divergence'].includes(event.alert_gate_source)});
+        rows.push({...event,_historicalIdeal:true});
     }
     return {day:selected,rows};
 }
 function d2InnerTabs(state){
-    const active=['ai','manual','ideal','bottom','second-bottom'].includes(state.d2Section)?state.d2Section:'alerts',{day,rows}=d2ScopeRows(state),historical=d2SelectedScope(state)!=='latest';
-    const ideal=row=>historical&&day!==d2DisplaySnapshot().session?.date?row._historicalIdeal:d2DisplayIdeal(row);
-    const count=rows.filter(row=>!ideal(row)&&!d2ManuallyApproved(row.code,day)).length,idealCount=rows.filter(ideal).length,approved=rows.filter(row=>!ideal(row)&&d2ManuallyApproved(row.code,day)).length;
-    return `<nav class="d2-inner-tabs" role="tablist" aria-label="D2提醒分类"><button type="button" role="tab" data-d2-section="alerts" aria-selected="${active==='alerts'}">D2提醒 ${rows.length}</button><button type="button" role="tab" data-d2-section="ai" aria-selected="${active==='ai'}">AI应用优先 ${new Set(d2AiScopeRows(state).map(row=>row.code)).size}</button><button type="button" role="tab" data-d2-section="manual" aria-selected="${active==='manual'}">需人工筛选 ${count}</button><button type="button" role="tab" data-d2-section="ideal" aria-selected="${active==='ideal'}">理想30分钟分支 ${idealCount}</button><button type="button" role="tab" data-d2-section="bottom" aria-selected="${active==='bottom'}">日线底分型 ${new Set(d2BottomEvents().map(e=>e.code)).size}</button><button type="button" role="tab" data-d2-section="second-bottom" aria-selected="${active==='second-bottom'}">二买日线底分型 ${dailyExtra.secondBuyBottom?.stock_count??dailyExtra.secondBuyBottomSummary?.stock_count??0}</button></nav><p class="daily-note">${formatDate(day)} 已确认提醒：${rows.length}只${approved?`，其中人工已通过 ${approved} 只`:''}；按当天累计去重，同一股票再次命中不增加数量，后续条件变化不撤销已确认提醒。</p>`;
+    const active=['ai','bottom','second-bottom'].includes(state.d2Section)?state.d2Section:'alerts',{day,rows}=d2ScopeRows(state);
+    return `<nav class="d2-inner-tabs" role="tablist" aria-label="D2提醒分类"><button type="button" role="tab" data-d2-section="alerts" aria-selected="${active==='alerts'}">D2提醒 ${rows.length}</button><button type="button" role="tab" data-d2-section="ai" aria-selected="${active==='ai'}">AI应用优先 ${new Set(d2AiScopeRows(state).map(row=>row.code)).size}</button><button type="button" role="tab" data-d2-section="bottom" aria-selected="${active==='bottom'}">日线底分型 ${new Set(d2BottomEvents().map(e=>e.code)).size}</button><button type="button" role="tab" data-d2-section="second-bottom" aria-selected="${active==='second-bottom'}">二买日线底分型 ${dailyExtra.secondBuyBottom?.stock_count??dailyExtra.secondBuyBottomSummary?.stock_count??0}</button></nav>`;
 }
 function d2BottomEvents(){return (dailyExtra.dailyFractalAlerts?.d2_bottom_events||[]).filter(e=>e.fractal?.type==='底'&&!d2ManuallyExcluded(e.code,String(e.d2_trigger_at).slice(0,10)))}
 function secondBuyBottomEvents(){return (dailyExtra.secondBuyBottom?.events||[]).filter(e=>e.rule_version==='second-buy-daily-bottom-intraday-break-middle-v1'&&!d2ManuallyExcluded(e.code,e.reference?.snapshot_date))}
@@ -2621,13 +2613,13 @@ function secondBuyBottomPanel(state){
     }
     const all=secondBuyBottomEvents(),latest=m30CurrentTradingDate(),dates=[...new Set([latest,...all.map(e=>e.right_date)])].sort().reverse(),selected=state.secondBottomDate==='latest'||!state.secondBottomDate?latest:state.secondBottomDate;
     const events=all.filter(e=>selected==='all'||e.right_date===selected).sort(compareSecondBuyBottom),count=day=>new Set(all.filter(e=>day==='all'||e.right_date===day).map(e=>e.code)).size;
-    return `<section class="d2-alert-page d2-second-bottom-page">${d2InnerTabs(state)}<h2>二买日线底分型</h2>${d2NotificationButton()}<label class="d2-history-filter d2-sticky-history-filter">提示日期 <select data-second-buy-bottom-date><option value="all"${selected==='all'?' selected':''}>全部历史 · ${count('all')}只</option>${dates.map(day=>`<option value="${safe(day)}"${day===selected?' selected':''}>${safe(formatDate(day))} · ${count(day)}只</option>`).join('')}</select></label><div class="d2-proximity-list">${events.map(secondBuyBottomCard).join('')}</div>${!events.length?`<p class="daily-note">${secondBuyBottomLoadError?'记录暂未加载成功，可重试。':dailyExtra.secondBuyBottom?.complete_archive?'暂无符合条件的二买日线底分型。':'正在读取二买日线底分型记录…'}</p>${secondBuyBottomLoadError?'<button type="button" data-second-buy-bottom-retry>重新读取</button>':''}`:''}<p class="daily-note">原正式D2结构后，去包含后三K构成底分型，右侧日K突破中间K最高点且现价高于原D2低点，即盘中提示；不要求原KDJ或30分钟背离提醒。按发现时强／中／弱排序：右K现价高于左K高点为强，高于左K区间中点为中，其余为弱；同档按突破幅度降序，强弱不拦截提醒。历史日线核验不补发通知。</p></section>`;
+    return `<section class="d2-alert-page d2-second-bottom-page">${d2InnerTabs(state)}<h2>二买日线底分型</h2>${d2NotificationButton()}<label class="d2-history-filter d2-sticky-history-filter">提示日期 <select data-second-buy-bottom-date><option value="all"${selected==='all'?' selected':''}>全部历史 · ${count('all')}只</option>${dates.map(day=>`<option value="${safe(day)}"${day===selected?' selected':''}>${safe(formatDate(day))} · ${count(day)}只</option>`).join('')}</select></label><div class="d2-proximity-list">${events.map(secondBuyBottomCard).join('')}</div>${!events.length?`<p class="daily-note">${secondBuyBottomLoadError?'记录暂未加载成功，可重试。':dailyExtra.secondBuyBottom?.complete_archive?'暂无符合条件的二买日线底分型。':'正在读取二买日线底分型记录…'}</p>${secondBuyBottomLoadError?'<button type="button" data-second-buy-bottom-retry>重新读取</button>':''}`:''}<p class="daily-note">原正式D2结构后，去包含后三K构成底分型，右侧日K突破中间K最高点且现价高于原D2低点，即盘中提示；不要求先触发30分钟背离提醒。按发现时强／中／弱排序：右K现价高于左K高点为强，高于左K区间中点为中，其余为弱；同档按突破幅度降序，强弱不拦截提醒。历史日线核验不补发通知。</p></section>`;
 }
 let marketReminders=null;
 function marketReminderRead(key){try{const value=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(value)?value:[]}catch(_error){return []}}
 function marketReminderWrite(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch(_error){}}
 function marketReminderCards(items){
-    const labels={d2:'D2双路径',bottom:'日线底分型','second-bottom':'二买日线底分型'};
+    const labels={d2:'D2 30分钟底背离',bottom:'日线底分型','second-bottom':'二买日线底分型'};
     return Object.entries(labels).map(([kind,label])=>{
         let group=items.filter(item=>item.kind===kind);
         if(!group.length)return '';
@@ -2664,7 +2656,7 @@ function marketReminderCenter(){
 }
 function queueD2ReminderSnapshot(snapshot,force=false){
     const known=new Set(marketReminderRead('waxwing_d2_modal_seen_v2'));
-    const events=force?snapshot.rows.map(row=>({row,key:`${row.code}:${d2EffectiveConfirmedAt(row)}`,branches:['当前条件'],confirmed:d2NotificationTime(d2EffectiveConfirmedAt(row))})):d2DesktopEvents(snapshot).filter(item=>!known.has(item.key));
+    const events=force?snapshot.rows.filter(d2AlertGateEligible).map(row=>({row,key:`${row.code}:${d2EffectiveConfirmedAt(row)}`,branches:['当前条件'],confirmed:d2NotificationTime(d2EffectiveConfirmedAt(row))})):d2DesktopEvents(snapshot).filter(item=>!known.has(item.key));
     marketReminderCenter().enqueue(events.map(item=>({key:'d2:'+item.key,eventKey:item.key,kind:'d2',manual:force,row:item.row,code:item.row.code,name:item.row.name,
         branches:item.branches,at:item.row._notificationConfirmedAt||d2EffectiveConfirmedAt(item.row),scanAt:snapshot.payload?.generated_at||snapshot.scanAt})));
 }
@@ -2718,8 +2710,8 @@ function d2BottomGroups(events=d2BottomEvents()){
     return [...groups.values()].sort((a,b)=>String(b.trigger_at).localeCompare(String(a.trigger_at))||String(a.code).localeCompare(String(b.code)));
 }
 function d2BottomReminderType(event){
-    if(['ideal_m30_divergence','daily_kdj+ideal_m30_divergence'].includes(event.d2_source))return '理想30分钟分支';
-    return event.d2_source==='daily_kdj'?'需人工筛选':'提醒类型待核验';
+    if(['ideal_m30_divergence','daily_kdj+ideal_m30_divergence'].includes(event.d2_source))return '30分钟底背离';
+    return event.d2_source==='daily_kdj'?'旧版提醒':'提醒类型待核验';
 }
 function d2BottomCard(event){
     const reminder=event.reminders[0],mapping=dailyExtra.stockSectorMap?.[event.code];
@@ -2768,18 +2760,14 @@ function removeD2ManualExclusion(value){
     try{localStorage.setItem(D2_MANUAL_EXCLUSION_KEY,JSON.stringify(d2LocalManualExclusions().filter(item=>item.code!==normalized||item.date!==day)))}catch(_error){}
 }
 function d2ConditionList(checks,passed,code,date){
-    const items=checks||[],d=items.find(item=>item.condition.startsWith('日线KDJ D≥')),j=items.find(item=>item.condition.startsWith('日线KDJ J≤'));
-    const combined=items.find(item=>item.condition.startsWith('过滤条件①：日线KDJ'));
-    const ideal=items.find(item=>item.condition.includes('推送当日触发30分钟理想MACD底背离'));
+    const items=checks||[];
+    const ideal=items.find(item=>/30分钟(?:理想)?(?:MACD)?底背离/.test(item.condition));
     const structure=items.find(item=>item.condition==='类二买四笔结构'||item.condition.includes('类二买')&&item.condition.includes('中枢评分'));
     const structureLabel=structure?.condition==='类二买四笔结构'?'正式类二买（D2 ≥ D1）':'正式类二买（D2＞D0，中枢评分≥73）';
-    const kdjKnown=Boolean(d&&j||combined),kdjPassed=d&&j?d.passed&&j.passed:combined?.passed===true;
     const value=item=>item?.actual==null||item.actual===''?'--':safe(typeof item.actual==='number'?Number(item.actual).toFixed(2):item.actual);
-    const kdjActual=d&&j?`D ${value(d)} / J ${value(j)}`:value(combined);
-    const autoEntry=ideal?.passed===true||d2ManuallyApproved(code,date);
-    const finalDetail=passed?(autoEntry?'提醒条件已满足，不等待30分钟底分型；是否买入由你判断':'仅满足KDJ，触发人工筛选提醒；批准前不进入跟踪池'):'类二买池已入选，但两个提醒分支均未触发';
+    const finalDetail=passed?'当日触发，是否买入由你判断':'未触发30分钟底背离提醒';
     const row=(label,status,detail,final=false)=>`<tr${final?' class="d2-condition-final"':''}><th scope="row">${label}</th><td class="d2-condition-status">${status==='yes'?'✅ '+(final?'触发':'满足'):status==='no'?'❌ '+(final?'未触发':'不满足'):status==='missing'?'❔ 历史证据缺失':status==='reference'?'原结构参考':'❔ 待行情核验'}</td><td>${detail}</td></tr>`;
-    return `<div class="d2-condition-list"><b>买入提醒条件</b><table class="d2-condition-table"><thead><tr><th>条件</th><th>状态</th><th>实际／说明</th></tr></thead><tbody>${row(structureLabel,structure?.reference_only?'reference':structure?.missing_frozen?'missing':structure?structure.passed===true?'yes':structure.passed===false?'no':'unknown':'missing',structure?value(structure):'未找到可追溯的发现时结构快照')}${row('日线KDJ（D≥49且J≤20）',kdjKnown?kdjPassed?'yes':'no':'unknown',kdjActual)}${row('30分钟理想MACD底背离',ideal?ideal.passed?'yes':'no':'unknown',value(ideal))}${row(autoEntry||!passed?'买入提醒':'人工筛选提醒',passed?'yes':'no',finalDetail,true)}</tbody></table>${d2DailyBottomDetail(code,date)}</div>`;
+    return `<div class="d2-condition-list"><b>提醒条件</b><table class="d2-condition-table"><thead><tr><th>条件</th><th>状态</th><th>实际／说明</th></tr></thead><tbody>${row(structureLabel,structure?.reference_only?'reference':structure?.missing_frozen?'missing':structure?structure.passed===true?'yes':structure.passed===false?'no':'unknown':'missing',structure?value(structure):'未找到可追溯的发现时结构快照')}${row('30分钟MACD底背离',ideal?ideal.passed?'yes':'no':'unknown',value(ideal))}${row('提醒',passed?'yes':'no',finalDetail,true)}</tbody></table>${d2DailyBottomDetail(code,date)}</div>`;
 }
 function d2FourStrokeCheck(row){
     const s=row.structure;
@@ -2796,32 +2784,25 @@ function compareD2Rows(a,b){
         ||String(a?.row?.code||a.code).localeCompare(String(b?.row?.code||b.code));
 }
 function d2Card(row,scanAt,detailed=false,offline=false,filterDate=''){
-    const routeDate=filterDate||String(scanAt||'').slice(0,10),manuallyApproved=d2ManuallyApproved(row.code,routeDate),autoPool=d2AutoPoolEligible(row,routeDate);
-    const s=row.structure||{},lastSeen=row.quick_quote_time||row.d2_near_d1_last_seen_at||scanAt;
-    const details=`<div class="d2-card-grid"><small>D0：<b>${d2Value(s.D0?.price)}</b></small><small>D1：<b>${d2Value(s.D1?.price)}</b></small><small>D2：<b>${d2Value(s.D2?.price)}</b></small><small>D2 距 D1：<b>${d2Signed(d2Gap(row))}</b></small><small>D2 日期：<b>${safe(s.D2?.date||'--')}</b></small><small>当前价：<b>${d2Value(row.close)}</b></small><small>日线 KDJ：<b>D ${d2Value(row.daily_kdj?.d,2)} / J ${d2Value(row.daily_kdj?.j,2)}</b></small></div>`;
+    const routeDate=filterDate||String(scanAt||'').slice(0,10);
+    const s=row.structure||{};
+    const details=`<div class="d2-card-grid"><small>D0：<b>${d2Value(s.D0?.price)}</b></small><small>D1：<b>${d2Value(s.D1?.price)}</b></small><small>D2：<b>${d2Value(s.D2?.price)}</b></small><small>D2 距 D1：<b>${d2Signed(d2Gap(row))}</b></small><small>D2 日期：<b>${safe(s.D2?.date||'--')}</b></small><small>当前价：<b>${d2Value(row.close)}</b></small></div>`;
     const times=detailed?`<small>首次进入D2候选 ${d2TriggerLabel(row,scanAt)}</small>`:'';
-    const signal=row.d2_30m_divergence||{},strength=row.d2_first_strengthening||{},ideal=row.d2_ideal_m30_divergence||{};
-    const aActive=signal.status==='active'&&signal.rule_version==='d2-g2-m30-price-dif-dea-v5',bActive=strength.status==='active'&&strength.rule_version==='d2-g2-m30-pivot-m5-break-volume-v1',kdjGate=d2KdjEligible(row),idealGate=d2IdealM30Eligible(row),gate=d2AlertGateEligible(row);
+    const ideal=row.d2_ideal_m30_divergence||{},idealGate=d2IdealM30Eligible(row),gate=d2AlertGateEligible(row);
     const currentChecks=[
         row.class_ii_rule==='class-ii-four-strokes-v2'?d2FourStrokeCheck(row):{condition:'正式类二买且中枢评分≥73',passed:d2Eligible(row),actual:`D1 ${d2Value(s.D1?.price)} / D2 ${d2Value(s.D2?.price)}；中枢评分 ${d2Value(row.center_similarity)}`},
-        {condition:'过滤条件①：日线KDJ同时满足D≥49、J≤20',passed:kdjGate,actual:`D ${d2Value(row.daily_kdj?.d,2)} / J ${d2Value(row.daily_kdj?.j,2)}`},
-        {condition:'过滤条件②：推送当日触发30分钟理想MACD底背离',passed:idealGate,actual:idealGate?(ideal.confirmed_at||'当日已确认'):(ideal.reason||ideal.confirmed_at||'未出现')},
-        {condition:'过滤条件①或②至少一个成立',passed:gate,actual:kdjGate&&idealGate?'两项均成立':kdjGate?'日线KDJ':idealGate?'30分钟理想底背离':'均未成立'},
-
+        {condition:'30分钟MACD底背离',passed:idealGate,actual:idealGate?(ideal.confirmed_at||'当日已确认'):(ideal.reason||ideal.confirmed_at||'未出现')},
     ];
-    const minute=signal.status==='active'?`<div class="d2-m30-alert"><b>路径A · 30分钟价格/DIF底背离</b><small>低点① ${safe(formatBarTime(signal.low1?.time))} / ${safe(signal.low1?.price)}（确认 ${safe(formatDateTime(signal.low1?.confirm_time))}）→ 低点② ${safe(formatBarTime(signal.low2?.time))} / ${safe(signal.low2?.price)}（确认 ${safe(formatDateTime(signal.low2?.confirm_time))}）；DIF ${d2Value(signal.low1?.dif,4)} → ${d2Value(signal.low2?.dif,4)}</small><small>DEA抬高 ${signal['DEA抬高']?'是':'否'} · 负柱高度降低 ${signal['负柱高度降低']?'是':'否'} · 面积缩小 ${signal['负柱面积缩小']?'是':'否'} · 扫描发现 ${safe(formatDateTime(signal.scan_discovered_at))}</small></div>`:`<small>路径A：${safe(signal['状态']||'未检测')}${signal.status==='unavailable'?`（${safe(signal['原因'])}）`:''}</small>`;
-    const first=strength.status==='active'?`<div class="d2-m30-alert"><b>路径B · 二次回调首次转强</b><small>30分钟反弹高点 ${d2Value(strength.pivot?.price)}（发生 ${safe(formatDateTime(strength.pivot?.time))}、确认 ${safe(formatDateTime(strength.pivot?.confirmed_at))}）→ 5分钟收盘突破 ${d2Value(strength.breakout_price)}（${safe(formatDateTime(strength.confirmed_at))}）· 量比 ${d2Value(strength.volume_ratio,2)} · 扫描发现 ${safe(formatDateTime(strength.scan_discovered_at))}</small></div>`:`<small>路径B：${safe(strength['状态']||'未检测')}${strength.status==='unavailable'?`（${safe(strength['原因'])}）`:''}</small>`;
-    const idealText=idealGate?`<div class="d2-m30-alert"><b>替代过滤 · 30分钟理想MACD底背离</b><small>低点 ${safe(formatBarTime(ideal.low1?.time))} / ${d2Value(ideal.low1?.price)} → ${safe(formatBarTime(ideal.low2?.time))} / ${d2Value(ideal.low2?.price)}；${safe(d2IdealTimingText(ideal))}</small></div>`:'';
+    const idealText=idealGate?`<div class="d2-m30-alert"><b>30分钟MACD底背离</b><small>低点 ${safe(formatBarTime(ideal.low1?.time))} / ${d2Value(ideal.low1?.price)} → ${safe(formatBarTime(ideal.low2?.time))} / ${d2Value(ideal.low2?.price)}；${safe(d2IdealTimingText(ideal))}</small></div>`:'';
     const tracked=d2TrackingStatus(row.code,routeDate);
-    const routing=tracked?`<span class="d2-routing-badge auto">已入跟踪池 · ${safe(tracked.status)}</span>`:manuallyApproved?'<span class="d2-routing-badge auto">人工筛选已通过 · 待核对入池</span>':d2AutoBuyEligible(row)?'<span class="d2-routing-badge auto">理想分支符合 · 尚无入池记录</span>':'<span class="d2-routing-badge manual">需人工筛选：仅KDJ分支</span>';
-    const routingNote=tracked?'已确认入池；后续条件变化不会撤销该记录。':manuallyApproved?'已人工确认；是否成功入池和同步以实际记录为准。':autoPool?'满足自动池硬门槛；是否已入池以实际跟踪记录为准。':'30分钟底背离提醒不等待底分型；是否买入由你判断。';
-    const approvalAction=d2AlertGateEligible(row)&&!d2AutoBuyEligible(row)?(offline?'<span class="d2-manual-approved">休市回算不可补入自动池</span>':d2ManualApprovalButton(row,routeDate)):'';
-    return `<div class="d2-proximity-item">${d2ManualDeleteButton(row.code,row.name,routeDate)}${approvalAction}${routing}${idealText}<b class="d2-stock-title">${safe(row.name)} ${safe(row.code)}${row.class_ii_rule==='class-ii-four-strokes-v2'?'':`（中枢评分 ${d2Value(d2CenterSimilarity(row.code,routeDate,row))}）`}</b>${d2SourceSummary(row,routeDate)}${details}${d2ConditionList(currentChecks,gate,row.code,routeDate)}${times}<details><summary>A/B旧观察项（不参与提醒）</summary>${minute}${first}</details><small>${row.class_ii_rule!=='class-ii-four-strokes-v2'&&row.d2_above_d1_preferred?'D2高于D1优选 · ':''}${offline?'缓存回算，不代表通知送达；':''}${routingNote}</small></div>`;
+    const routing=tracked?`<span class="d2-routing-badge auto">已入跟踪池 · ${safe(tracked.status)}</span>`:'';
+    const routingNote=offline?'缓存回算，不代表通知送达。':'';
+    return `<div class="d2-proximity-item">${d2ManualDeleteButton(row.code,row.name,routeDate)}${routing}${idealText}<b class="d2-stock-title">${safe(row.name)} ${safe(row.code)}${row.class_ii_rule==='class-ii-four-strokes-v2'?'':`（中枢评分 ${d2Value(d2CenterSimilarity(row.code,routeDate,row))}）`}</b>${d2SourceSummary(row,routeDate)}${details}${d2ConditionList(currentChecks,gate,row.code,routeDate)}${times}${routingNote}</div>`;
 }
 function d2ProximityModal(rows,signature,scanAt,filterDate='',newOnly=true){
-    const title=`D2第二回调双路径提醒 · ${newOnly?'本轮新提醒':'当前全部'}：${rows.length}只`;
+    const title=`D2 30分钟底背离提醒 · ${newOnly?'本轮新提醒':'当前全部'}：${rows.length}只`;
     const items=[...rows].sort(d2AiPriority).map(row=>row._confirmedRecord?d2DisplayCard(row,{scanAt,candidates:[],payload:{feed_only:true}}):d2Card(row,scanAt,false,false,filterDate)).join('');
-    return `<div class="d2-proximity-modal" data-d2-proximity-modal data-signature="${safe(signature)}" role="alertdialog" aria-modal="true" aria-labelledby="d2ProximityTitle"><section class="d2-proximity-dialog"><header class="d2-proximity-head wx-reminder-head"><div><span class="d2-proximity-priority">类二买双路径提醒</span><h3 id="d2ProximityTitle">${title}</h3></div><button type="button" class="second-detail-close wx-reminder-close" data-d2-proximity-close aria-label="关闭提醒">×</button></header><div class="wx-reminder-body"><p>${newOnly?'本次仅展示近45分钟触发且本浏览器尚未查看的股票，不是当日全部筛选结果。':'本次展示最新扫描仍满足条件的全部股票。'}扫描 ${safe(formatDateTime(scanAt))}。</p><p>已核验AI应用个股优先展示。类二买池入选后，日线KDJ满足D≥49且J≤20，或当日新触发30分钟理想MACD底背离，即触发提醒，不等待底分型；是否买入由你判断。独立量化买入也按30分钟理想MACD底背离处理。</p><div class="d2-proximity-list">${items}</div></div><footer class="wx-reminder-foot"><button type="button" class="d2-proximity-confirm" data-d2-proximity-close>已查看，关闭提醒</button></footer></section></div>`;
+    return `<div class="d2-proximity-modal" data-d2-proximity-modal data-signature="${safe(signature)}" role="alertdialog" aria-modal="true" aria-labelledby="d2ProximityTitle"><section class="d2-proximity-dialog"><header class="d2-proximity-head wx-reminder-head"><div><span class="d2-proximity-priority">类二买提醒</span><h3 id="d2ProximityTitle">${title}</h3></div><button type="button" class="second-detail-close wx-reminder-close" data-d2-proximity-close aria-label="关闭提醒">×</button></header><div class="wx-reminder-body"><p>${newOnly?'本次仅展示近45分钟触发且本浏览器尚未查看的股票，不是当日全部筛选结果。':'本次展示最新扫描仍满足条件的全部股票。'}扫描 ${safe(formatDateTime(scanAt))}。</p><p>已核验AI应用个股优先展示。正式类二买入选后，当日出现30分钟MACD底背离即提醒，不等待底分型。</p><div class="d2-proximity-list">${items}</div></div><footer class="wx-reminder-foot"><button type="button" class="d2-proximity-confirm" data-d2-proximity-close>已查看，关闭提醒</button></footer></section></div>`;
 }
 function d2TriggerLabel(row,fallback){
     const value=row.d2_near_d1_triggered_at||fallback;
@@ -2932,25 +2913,16 @@ function d2ArchivedStockGroups(events){
     }
     for(const group of groups.values()){
         group.events.sort((a,b)=>String(a.confirmed_at).localeCompare(String(b.confirmed_at)));
-        group.event=group.events.find(event=>['ideal_m30_divergence','daily_kdj+ideal_m30_divergence'].includes(event.source))||group.events[0];
+        group.event=group.events[0];
     }
     return [...groups.values()].sort((a,b)=>compareD2Rows({...a.row,_confirmedRecord:a},{...b.row,_confirmedRecord:b}));
 }
 function d2ArchivedConditionChecks(event,date){
-    const checks=[],kdj=event.daily_kdj||{},ideal=event.ideal_m30_divergence||{};
+    const checks=[],ideal=event.ideal_m30_divergence||{};
     if(event.structure)checks.push(event.class_ii_rule==='class-ii-four-strokes-v2'?d2FourStrokeCheck(event):{condition:'正式类二买且中枢评分≥73',passed:d2Eligible(event),actual:`D0 ${d2Value(event.structure.D0?.price)} / D1 ${d2Value(event.structure.D1?.price)} / D2 ${d2Value(event.structure.D2?.price)}；中枢评分 ${d2Value(event.center_similarity)}${event.alert_extension_only?'；发现时为扩展候选':event.observation_only?'；发现时为未完成观察结构':event.diagnostic_only?'；发现时为诊断记录':''}${event.structure_evidence?.verified_at_discovery?'；发现时快照 '+event.structure_evidence.captured_at:''}`});
     else if(event.structure_reference){const s=event.structure_reference;checks.push({condition:'正式类二买且中枢评分≥73',passed:null,reference_only:true,actual:`原归档模型：D0 ${d2Value(s.D0?.price)} / D1 ${d2Value(s.D1?.price)} / D2 ${d2Value(s.D2?.price)}；原评分 ${d2Value(event.center_similarity)}；结构编号核验一致，发现时盘中状态未留存，不据此判定满足条件`})}
     else checks.push({condition:'正式类二买且中枢评分≥73',passed:null,missing_frozen:true,actual:'未找到可追溯的发现时结构快照；保留原确认提醒，不用后续行情补写历史事实'});
-    if(kdj.d!=null&&kdj.j!=null){
-        checks.push({condition:'日线KDJ D≥49',passed:Number(kdj.d)>=49,actual:kdj.d},
-                    {condition:'日线KDJ J≤20',passed:Number(kdj.j)<=20,actual:kdj.j});
-    }
-    const idealPassed=['ideal_m30_divergence','daily_kdj+ideal_m30_divergence'].includes(event.source);
-    const idealDetail=idealPassed?d2IdealTimingText(ideal,event.confirmed_at):
-        ideal.reason||(ideal.low2&&ideal.confirmed_at?
-            (String(ideal.confirmed_at).slice(0,10)===date?'未在当日新触发30分钟理想MACD底背离':'未在当日新触发30分钟理想MACD底背离'):
-            '归档时未满足理想30分钟底背离分支');
-    if(event.source||ideal.status)checks.push({condition:'过滤条件②：推送当日触发30分钟理想MACD底背离',passed:idealPassed,actual:idealDetail});
+    if(event.source||ideal.status)checks.push({condition:'30分钟MACD底背离',passed:Boolean(d2M30Event(event)),actual:d2IdealTimingText(ideal,event.confirmed_at)});
     return checks;
 }
 function d2EvidenceButton(code,confirmedAt){
@@ -2959,57 +2931,37 @@ function d2EvidenceButton(code,confirmedAt){
 function d2ArchivedSignalDetail(event,code,name,date,includeBuy=true){
     const day=(dailyExtra.d2Replay?.days||[]).find(day=>day.date===date);
     const matches=item=>String(item.code).padStart(6,'0')===String(code).padStart(6,'0')&&item.confirmed_at===event.confirmed_at&&(!item.pair_key||!event.event_key||item.pair_key===event.event_key);
-    const actual=day?.actual_rows?.find(matches),replay=day?.replay_rows?.find(matches);
+    const actual=day?.actual_rows?.map(d2M30Event).find(row=>row&&matches(row)),replay=day?.replay_rows?.map(d2M30Event).find(row=>row&&matches(row));
     const settled=actual||replay;
     const combined={...settled,...event,code,name,outcomes:actual?.outcomes||event.outcomes||replay?.outcomes};
     return `${includeBuy?d2ConditionList(d2ArchivedConditionChecks(event,date),true,code,date):''}${d2EvidenceButton(code,event.confirmed_at)}${d2SellConditionTable(combined,date)}<details class="d2-performance-help" open><summary>提醒后表现</summary>${d2OutcomeTable(combined)}</details>`;
 }
 function d2ArchivedCard({row,event,date,events=[event]}){
-    const ideal=['ideal_m30_divergence','daily_kdj+ideal_m30_divergence'].includes(event.source),approved=d2ManuallyApproved(row.code,date);
     const tracked=d2TrackingStatus(row.code,date);
-    return `<div class="d2-history-minute-card">${d2ManualDeleteButton(row.code,row.name,date)}<span class="d2-routing-badge ${ideal||approved?'auto':'manual'}">${tracked?`已入跟踪池 · ${safe(tracked.status)}`:ideal?'理想分支曾触发 · 未找到入池记录':approved?'已人工通过 · 待核对入池':'需人工筛选'}</span><b>${safe(row.name)} ${safe(row.code)}${event.class_ii_rule==='class-ii-four-strokes-v2'?'':`（中枢评分 ${d2Value(d2CenterSimilarity(row.code,date,event,row))}）`}</b>${d2SourceSummary(row,date,event,events)}${d2ArchivedSignalDetail(event,row.code,row.name,date)}${events.length>1?`<details><summary>查看其他 ${events.length-1} 次归档信号</summary>${events.filter(other=>other!==event).map(other=>`<div class="d2-archived-earlier"><small>归档来源 ${safe(other.source)}</small>${d2ArchivedSignalDetail(other,row.code,row.name,date)}</div>`).join('')}</details>`:''}<small>归档条件用于复核；历史记录不可补单，不代表通知已送达。</small></div>`;
+    return `<div class="d2-history-minute-card">${d2ManualDeleteButton(row.code,row.name,date)}<span class="d2-routing-badge auto">${tracked?`已入跟踪池 · ${safe(tracked.status)}`:'已触发提醒'}</span><b>${safe(row.name)} ${safe(row.code)}${event.class_ii_rule==='class-ii-four-strokes-v2'?'':`（中枢评分 ${d2Value(d2CenterSimilarity(row.code,date,event,row))}）`}</b>${d2SourceSummary(row,date,event,events)}${d2ArchivedSignalDetail(event,row.code,row.name,date)}${events.length>1?`<details><summary>查看其他 ${events.length-1} 次归档信号</summary>${events.filter(other=>other!==event).map(other=>`<div class="d2-archived-earlier"><small>提醒确认 ${safe(formatDateTime(other.confirmed_at))}</small>${d2ArchivedSignalDetail(other,row.code,row.name,date)}</div>`).join('')}</details>`:''}<small>归档条件用于复核；历史记录不可补单，不代表通知已送达。</small></div>`;
 }
 function d2TrackingStatus(code,date){return (dailyExtra.d2TrackingLedger?.positions||[]).find(row=>String(row.code).padStart(6,'0')===String(code).padStart(6,'0')&&String(row.buy_at||row.buy_date||'').slice(0,10)===String(date||'').slice(0,10))}
-function d2CountReconciliation(snapshot,date){
-    const stamp=date==='latest'?snapshot.session?.date:date,ledger=dailyExtra.d2TrackingLedger;
-    if(!ledger)return '';
-    const positions=(ledger.positions||[]).filter(row=>String(row.buy_at||row.buy_date||'').slice(0,10)===stamp&&(['ideal_m30_divergence','daily_kdj+ideal_m30_divergence'].includes(row.tracking_source)||row.auto_buy_source==='ideal_m30_divergence'));
-    const normalize=code=>String(code).padStart(6,'0');
-    const codes=new Set(positions.map(row=>normalize(row.code)));
-    const signals=new Map(((ledger.days||[]).find(day=>day.date===stamp)?.signals||[]).filter(row=>!d2ManuallyExcluded(row.code,stamp)).map(row=>[normalize(row.code),row]));
-    const confirmed=stamp===snapshot.session?.date?snapshot.rows.filter(d2DisplayIdeal):d2ScopeRows({alertDate:stamp}).rows.filter(row=>row._historicalIdeal);
-    for(const row of confirmed)signals.set(normalize(row.code),row);
-    const triggered=[...signals.values()];
-    const missing=triggered.filter(row=>!codes.has(normalize(row.code))),pending=new Set(positions.filter(row=>row.status==='待买入').map(row=>row.code)).size;
-    const unmatched=[...codes].filter(code=>!signals.has(code)).length;
-    return `<div class="d2-count-reconciliation"><strong>${safe(formatDate(stamp))} · 理想分支入池核对</strong><p>理想分支已确认 ${triggered.length}只 · 理想分支已入跟踪池 ${codes.size}只（待买入 ${pending}只）</p>${missing.length?`<p>未入池 ${missing.length}只：${missing.map(row=>`${safe(row.name)} ${safe(row.code)}（尚无入池记录）`).join('、')}。历史信号不自动补单。</p>`:''}${unmatched?`<p>其中 ${unmatched} 只入池股票的提醒明细尚未同步，不能视为未触发。</p>`:''}<small>这里仅核对所列日期的理想分支，不含需人工筛选；与上方全部D2提醒数量不同。当前条件变化不撤销已入池记录；待买入仍须等待执行日。</small></div>`;
-}
+
 function d2AlertPanel(state){
     if(state.d2Section==='ai')return d2AiApplicationPanel(state);
     if(state.d2Section==='second-bottom')return secondBuyBottomPanel(state);
     if(state.d2Section==='bottom')return d2BottomPanel(state);
-    if(state.d2Section==='manual')return d2ManualReviewPanel(state);
-    const idealOnly=state.d2Section==='ideal',snapshot=d2DisplaySnapshot(),{payload,session,candidates,nearRows,scanAt,offline}=snapshot;
-    const rows=idealOnly?snapshot.rows.filter(d2DisplayIdeal):snapshot.rows;
-    const signature=idealOnly?`${session?.date||''}|${rows.map(row=>`${row.code}:${d2EffectiveConfirmedAt(row)}`).join(',')}`:snapshot.signature;
-    const summary=idealOnly?rows.slice(0,5).map(row=>`${row.name} ${row.code}（${d2Signed(d2Gap(row))}）`).join('、')+(rows.length>5?` 等${rows.length}只`:''):snapshot.summary;
-    const matchesBranch=event=>!idealOnly||['ideal_m30_divergence','daily_kdj+ideal_m30_divergence'].includes(event.source||event.alert_gate_source);
-    const archived=d2ArchivedEvents().filter(item=>matchesBranch(item.event)),replayDays=(dailyExtra.d2Replay?.days||[]).map(day=>({...day,replay_rows:(day.replay_rows||[]).filter(row=>!d2ManuallyExcluded(row.code,day.date)&&matchesBranch(row)),blocked_rows:idealOnly?[]:(day.blocked_rows||[]).filter(row=>!d2ManuallyExcluded(row.code,day.date)),actual_rows:(day.actual_rows||[]).filter(row=>!d2ManuallyExcluded(row.code,day.date)&&matchesBranch(row))}));
-    const visibleReplayDays=replayDays.filter(day=>(day.replay_rows||[]).length||(day.blocked_rows||[]).length||(day.actual_rows||[]).length);
-    const dates=[...new Set([...d2ArchivedEvents().map(item=>item.date),...(dailyExtra.d2Replay?.days||[]).filter(day=>(day.replay_rows||[]).length).map(day=>day.date)].filter(Boolean))].sort().reverse();
+    const snapshot=d2DisplaySnapshot(),{payload,session,rows,signature,summary,offline}=snapshot;
+    const archived=d2ArchivedEvents(),replayDays=d2M30ReplayDays();
+    const dates=[...new Set([...archived.map(item=>item.date),...replayDays.filter(day=>day.replay_rows.length).map(day=>day.date)].filter(Boolean))].sort().reverse();
     const defaultDate='latest';
-    const requestedDate=idealOnly?state.idealDate:state.alertDate;
+    const requestedDate=d2SelectedScope(state);
     const selected=requestedDate==='all'?'all':requestedDate===undefined?defaultDate:requestedDate==='latest'?'latest':dates.includes(requestedDate)?requestedDate:defaultDate;
     const currentDate=selected==='latest'||selected===session?.date;
     const visible=currentDate?rows:d2ArchivedStockGroups(archived.filter(item=>item.date===selected));
     const sectorRows=rows;
     const allCodes=new Set([...sectorRows.map(row=>row.code),...d2ArchivedStockGroups(archived).map(item=>item.row.code),...replayDays.flatMap(day=>(day.replay_rows||[]).map(row=>row.code))]);
     const options=`<option value="all"${selected==='all'?' selected':''}>全部历史 · ${allCodes.size}只</option><option value="latest"${selected==='latest'||selected===session?.date?' selected':''}>${formatDate(session?.date)} · 已确认提醒${sectorRows.length}只</option>`+dates.filter(date=>date!==session?.date).map(date=>{const groups=d2ArchivedStockGroups(archived.filter(item=>item.date===date)),replay=replayDays.find(day=>day.date===date),codes=new Set([...groups.map(g=>g.row.code),...(replay?.replay_rows||[]).map(r=>r.code)]);return `<option value="${safe(date)}"${selected===date?' selected':''}>${formatDate(date)} · 已确认提醒${codes.size}只</option>`}).join('');
-    const rule=idealOnly?'<strong>正式类二买＋当日理想30分钟MACD底背离。</strong>30分钟底背离不等待底分型。历史提醒按当时规则保留。':'正式类二买入选后，日线 KDJ 或当日理想 30 分钟 MACD 底背离任一满足即提醒。历史提醒按当时规则保留。';
-    let html=`<section class="d2-alert-page${idealOnly?' d2-ideal-branch-page':''}">${d2InnerTabs(state)}<h2>${idealOnly?'理想30分钟分支':'D2第二回调双路径提醒'}</h2><p class="daily-note">月背、周背、日背个股合并去重，D2越接近D1，排序越靠前。</p><details class="model-help" open><summary>规则与通知设置</summary><div class="d2-alert-rule">${rule}</div>${d2ManualExclusionManager()}<label class="d2-history-filter d2-sticky-history-filter">提醒日期 <select data-d2-alert-date>${options}</select></label>`;
-    html+=publicCloudPage&&!publicStaticPage?'<p class="daily-note">桌面提醒由页面上方的云端提醒开关控制；提醒详情在腾讯云私密站查看。</p>':`<div class="d2-push-tools"><strong>D2桌面通知</strong>${d2NotificationButton()}<button type="button" class="d2-notification-test" data-d2-notification-test>测试 Windows 推送</button><span class="d2-push-status" data-d2-push-status aria-live="polite"></span></div><p class="daily-note">保持本页打开，理想30分钟和日线KDJ人工筛选的新提醒都会推送到 Windows，并标明所属分支；关闭页面后停止。仅通知近45分钟的新提醒，历史回算不补发。</p>`;
+    const rule='正式类二买入选后，当日出现30分钟MACD底背离即提醒，不等底分型。是否买入由你判断。';
+    let html=`<section class="d2-alert-page">${d2InnerTabs(state)}<h2>D2 30分钟底背离提醒</h2><details class="model-help" open><summary>规则与通知设置</summary><div class="d2-alert-rule">${rule}</div>${d2ManualExclusionManager()}<label class="d2-history-filter d2-sticky-history-filter">提醒日期 <select data-d2-alert-date>${options}</select></label>`;
+    html+=publicCloudPage&&!publicStaticPage?'<p class="daily-note">桌面提醒由页面上方的云端提醒开关控制；提醒详情在腾讯云私密站查看。</p>':`<div class="d2-push-tools"><strong>D2桌面通知</strong>${d2NotificationButton()}<button type="button" class="d2-notification-test" data-d2-notification-test>测试 Windows 推送</button><span class="d2-push-status" data-d2-push-status aria-live="polite"></span></div><p class="daily-note">保持本页打开，仅推送近45分钟的30分钟底背离提醒。历史回算不补发。</p>`;
     html+='</details>';
-    if(!payload&&selected==='latest')return html+'<p class="daily-error">D2交集提醒数据尚未生成。</p></section>';
+    if(!payload&&selected==='latest')return html+'<p class="daily-error">D2提醒数据尚未生成。</p></section>';
     if(selected==='all'){
         const currentCodes=new Set(rows.map(row=>row.code));
         const currentReplays=etfFirstWithinSameDay((replayDays.find(day=>day.date===session?.date)?.replay_rows||[]).filter(row=>d2Eligible(row)&&!currentCodes.has(row.code)),session?.date);
@@ -3032,8 +2984,8 @@ function d2AlertPanel(state){
 
     if(offline)html+='<p class="daily-note">当前是休市后的缓存维护回算；下列形态不计作当时实际提醒，也不会补发桌面通知。</p>';
 
-    if(!rows.length)return html+`<div class="d2-alert-empty">${idealOnly?'当前没有满足正式类二买及理想30分钟底背离的股票，可按日期查看该分支的历史归档。':'当前类二买池中，没有新满足“日线KDJ”或“30分钟理想MACD底背离”任一分支的股票。分钟行情或日线行情缺失不视为“未出现”；可按提醒日期查看已归档记录。'}</div></section>`;
-    html+=`<div class="d2-proximity-bar" ${offline?'':'data-d2-alert'} data-signature="${safe(signature)}" data-count="${rows.length}" data-summary="${safe(summary)}"><span class="d2-proximity-copy"><i class="d2-proximity-icon" aria-hidden="true">!</i><span><b>${offline?'缓存回算形态':formatDate(session.date)+(idealOnly?' 理想分支已确认提醒':' 双路径已确认提醒')} ${rows.length}只</b></span></span></div><div class="d2-proximity-list">${rows.map(row=>d2DisplayCard(row,snapshot)).join('')}</div></section>`;
+    if(!rows.length)return html+'<div class="d2-alert-empty">当日暂无已确认的30分钟底背离提醒。可按日期查看历史记录。</div></section>';
+    html+=`<div class="d2-proximity-bar" ${offline?'':'data-d2-alert'} data-signature="${safe(signature)}" data-count="${rows.length}" data-summary="${safe(summary)}"><span class="d2-proximity-copy"><i class="d2-proximity-icon" aria-hidden="true">!</i><span><b>${offline?'缓存回算形态':formatDate(session.date)+' 已确认提醒'} ${rows.length}只</b></span></span></div><div class="d2-proximity-list">${rows.map(row=>d2DisplayCard(row,snapshot)).join('')}</div></section>`;
     return html;
 }
 function d2AiApplicationPanel(state){
@@ -3048,27 +3000,15 @@ function d2AiApplicationPanel(state){
     const history=groups.filter(item=>selected==='all'?item.date!==day:item.date===selected);
     const cards=(currentDate||selected==='all'?current.map(row=>d2DisplayCard(row,snapshot)).join(''):'')+history.map(d2ArchivedCard).join('');
     const evidence=membership?`板块归属按 <a href="https://data.eastmoney.com/bkzj/BK1629.html" target="_blank" rel="noopener">东财AI应用</a> ${safe(formatDate(membership.membership_date))} 成分核验${membership.membership_date<d2BeijingDate()?'；今日归属尚未更新，暂用该日已核验成分':''}；查看旧提醒时也按此归属筛选，不代表发现时已属该板块。`:'AI应用板块归属暂未核验，核验完成后自动显示。';
-    return `<section class="d2-alert-page d2-ai-application-page">${d2InnerTabs(state)}<h2>AI应用优先</h2>${d2NotificationButton()}<label class="d2-history-filter d2-sticky-history-filter">提醒日期 <select data-d2-alert-date>${options}</select></label><div class="d2-proximity-list">${cards}</div>${!cards?'<p class="daily-note">所选日期暂无已满足D2提醒条件的AI应用个股。</p>':''}<p class="daily-note">仅从已满足原D2提醒条件的个股中筛选AI应用；主列表、弹窗及桌面通知优先展示，同一事件不重复推送。${evidence}</p></section>`;
-}
-function d2ManualReviewPanel(state){
-    const snapshot=d2DisplaySnapshot(),{payload,session,rows,scanAt,offline}=snapshot;
-    const current=rows.filter(row=>!d2DisplayIdeal(row)&&!d2ManuallyApproved(row.code,session?.date));
-    const groups=d2ArchivedStockGroups(d2ArchivedEvents()).filter(g=>g.event.source==='daily_kdj'&&!d2ManuallyApproved(g.row.code,g.date));
-    const replayDays=(dailyExtra.d2Replay?.days||[]),dates=[...new Set([...d2ArchivedEvents().map(item=>item.date),...replayDays.filter(d=>(d.replay_rows||[]).length).map(d=>d.date)])].sort().reverse(),selected=d2SelectedScope(state);
-    const historical=date=>{const actual=groups.filter(g=>g.date===date),scope=d2ScopeRows({alertDate:date}),manualCodes=new Set(scope.rows.filter(r=>!r._historicalIdeal&&!d2ManuallyApproved(r.code,date)).map(r=>r.code));return [...actual,...(replayDays.find(d=>d.date===date)?.replay_rows||[]).filter(r=>manualCodes.has(r.code)&&!actual.some(g=>g.row.code===r.code)).map(event=>({row:event,event:{...event,source:event.alert_gate_source},date,events:[event]}))]};
-    const allCodes=new Set([...current.map(row=>row.code),...dates.filter(date=>date!==session?.date).flatMap(date=>historical(date).map(item=>item.row.code))]);
-    const options=`<option value="all"${selected==='all'?' selected':''}>全部历史 · ${allCodes.size}只</option><option value="latest"${selected==='latest'||selected===session?.date?' selected':''}>${formatDate(session?.date)} · 需人工筛选${current.length}只</option>`+dates.filter(date=>date!==session?.date).map(date=>`<option value="${safe(date)}"${selected===date?' selected':''}>${formatDate(date)} · 满足提醒条件${historical(date).length}只需人工筛选</option>`).join('');
-    const currentDate=selected==='latest'||selected===session?.date,visible=selected==='all'?[]:currentDate?current:historical(selected);
-    const allCards=selected==='all'?`<h3>${safe(formatDate(session?.date))} · 当前提醒</h3><div class="d2-proximity-list">${current.map(row=>d2DisplayCard(row,snapshot)).join('')}</div>${dates.filter(date=>date!==session?.date).map(date=>{const items=historical(date);return items.length?`<h3>${safe(formatDate(date))} · ${items.length}只</h3><div class="d2-proximity-list">${items.map(d2ArchivedCard).join('')}</div>`:''}).join('')}`:'';
-    return `<section class="d2-alert-page d2-manual-review-page">${d2InnerTabs(state)}<h2>需人工筛选</h2>${offline?`<p class="daily-note">行情归属日 ${safe(formatDate(session?.date))} · 维护时间 ${safe(formatDateTime(payload?.generated_at))} · 休市回算，不补发提醒。</p>`:''}<p class="daily-note">${publicCloudPage?'此公开页面只读。满足日线 KDJ、尚未满足理想 30 分钟分支的股票需到腾讯云私密站人工处理。':'仅满足日线KDJ、尚未满足理想30分钟分支的股票；人工确认前不进入持有跟踪池。人工确认后点击“加入自动池”。'}</p>${d2ManualExclusionManager()}<label class="d2-history-filter d2-sticky-history-filter">提醒日期 <select data-d2-manual-date>${options}</select></label>${publicCloudPage?'':`<details class="model-help" open><summary>通知设置</summary><div class="d2-push-tools">${d2NotificationButton()}<button type="button" data-d2-notification-test>测试 Windows 推送</button></div></details>`}${selected==='all'?allCards:`<p class="daily-summary">满足提醒条件、需人工筛选 ${visible.length} 只。</p><div class="d2-proximity-list">${currentDate?visible.map(row=>d2DisplayCard(row,snapshot)).join(''):visible.map(d2ArchivedCard).join('')}</div>`}</section>`;
+    return `<section class="d2-alert-page d2-ai-application-page">${d2InnerTabs(state)}<h2>AI应用优先</h2>${d2NotificationButton()}<label class="d2-history-filter d2-sticky-history-filter">提醒日期 <select data-d2-alert-date>${options}</select></label><div class="d2-proximity-list">${cards}</div>${!cards?'<p class="daily-note">所选日期暂无已满足D2提醒条件的AI应用个股。</p>':''}<p class="daily-note">仅从已满足D2 30分钟底背离提醒条件的个股中筛选AI应用；主列表、弹窗及桌面通知优先展示，同一事件不重复推送。${evidence}</p></section>`;
 }
 
 function d2ArchivedEvents(){
     const days=Array.isArray(dailyExtra.d2History?.days)?dailyExtra.d2History.days:[];
-    const records=days.filter(day=>day.date).flatMap(day=>(day.rows||[]).filter(row=>!d2ManuallyExcluded(row.code,day.date)).flatMap(row=>(row.d2_alert_events||[]).filter(event=>event.event_key&&String(event.first_observed_at||'').slice(0,10)===day.date&&String(event.confirmed_at||'').slice(0,10)===day.date).map(event=>({row,event,date:day.date}))));
+    const records=days.filter(day=>day.date).flatMap(day=>(day.rows||[]).filter(row=>!d2ManuallyExcluded(row.code,day.date)).flatMap(row=>(row.d2_alert_events||[]).map(d2M30Event).filter(event=>event&&event.event_key&&String(event.first_observed_at||'').slice(0,10)===day.date&&String(event.confirmed_at||'').slice(0,10)===day.date).map(event=>({row,event,date:day.date}))));
     const unique=new Map();
     for(const item of records){
-        const key=`${item.date}|${item.row.code}|${item.event.source}|${String(item.event.confirmed_at).slice(0,19)}|${item.event.episode_id||''}`,prior=unique.get(key);
+        const key=`${item.date}|${item.row.code}|${String(item.event.confirmed_at).slice(0,19)}|${item.event.episode_id||''}`,prior=unique.get(key);
         if(!prior){unique.set(key,item);continue}
         const original=String(item.event.first_observed_at)<String(prior.event.first_observed_at)?item:prior;
         unique.set(key,{...original,event:{...original.event,first_observed_at:[prior.event.first_observed_at,item.event.first_observed_at].filter(Boolean).sort()[0],last_observed_at:[prior.event.last_observed_at,item.event.last_observed_at].filter(Boolean).sort().reverse()[0]}});
@@ -3108,7 +3048,7 @@ async function dispatchD2SystemNotification(title,options){
                 return navigator.serviceWorker.ready;
             })();
             const registration=await Promise.race([ready,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('通知后台启动超时')),8000)})]);
-            await d2NotificationDeadline(registration.showNotification(title,{...options,data:{...(options.data||{}),url:options.data?.url||location.href.split('#')[0]+'#d2-ideal'}}),8000,'系统通知接口响应超时');
+            await d2NotificationDeadline(registration.showNotification(title,{...options,data:{...(options.data||{}),url:options.data?.url||location.href.split('#')[0]+'#d2-alert'}}),8000,'系统通知接口响应超时');
             if(typeof registration.getNotifications==='function'){
                 const visible=await d2NotificationDeadline(registration.getNotifications({tag:options.tag}),3000,'无法读取系统通知回执');
                 if(!visible.some(notice=>notice.tag===options.tag))throw new Error('浏览器未保留本次通知');
@@ -3118,7 +3058,7 @@ async function dispatchD2SystemNotification(title,options){
         finally{clearTimeout(timer)}
     }
     const notice=new Notification(title,options);
-    notice.onclick=()=>{window.focus();activeDaily='d2_alert';stateFor('d2_alert').d2Section=['alerts','bottom','second-bottom'].includes(options.data?.d2Section)?options.data.d2Section:'ideal';draw();notice.close()};
+    notice.onclick=()=>{window.focus();activeDaily='d2_alert';stateFor('d2_alert').d2Section=['alerts','bottom','second-bottom'].includes(options.data?.d2Section)?options.data.d2Section:'alerts';draw();notice.close()};
     if(typeof notice.addEventListener==='function'){
         await d2NotificationDeadline(new Promise((resolve,reject)=>{
             notice.addEventListener('show',resolve,{once:true});
@@ -3165,9 +3105,9 @@ async function testD2DesktopNotification(){
     const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
     if(permission!=='granted'){setD2PushStatus('没有取得通知权限，请允许后重新测试。','error');return}
     const snapshot=d2AlertSnapshot(),closest=snapshot.rows.find(d2AlertGateEligible);
-    const body=closest?`测试成功。扫描 ${formatDateTime(snapshot.scanAt)}；当前D2提醒：${closest.name} ${closest.code}。`:'测试成功。正式D2结构满足后，理想30分钟分支和日线KDJ人工筛选的新提醒均会推送。';
+    const body=closest?`测试成功。扫描 ${formatDateTime(snapshot.scanAt)}；当前D2提醒：${closest.name} ${closest.code}。`:'测试成功。正式D2结构满足后，仅推送当日新触发的30分钟底背离提醒。';
     try{
-        const result=await dispatchD2SystemNotification('WaXwing · D2双路径推送测试',{body,icon:'favicon.ico',badge:'favicon.ico',tag:`waxwing-d2-test-${Date.now()}`,requireInteraction:true});
+        const result=await dispatchD2SystemNotification('WaXwing · D2 30分钟底背离推送测试',{body,icon:'favicon.ico',badge:'favicon.ico',tag:`waxwing-d2-test-${Date.now()}`,requireInteraction:true});
         setD2PushStatus(`已于 ${new Date().toLocaleTimeString('zh-CN',{hour12:false})} 交给 Windows（${result.mode==='service-worker'?'后台系统通知':'页面通知'}）。若右下角未弹出，请按 Win+N 查看通知中心，并检查 Windows“通知/请勿打扰”设置。`,'success');
     }catch(error){setD2PushStatus(`发送失败：${error?.message||'浏览器未能创建系统通知'}。请刷新页面后重试。`,'error')}
 }
@@ -3291,7 +3231,9 @@ function d2DesktopEvents(snapshot,now=Date.now()){
     const archive=snapshot.payload?.history||(typeof dailyExtra!=='undefined'?dailyExtra.d2History:null);
     for(const session of archive?.days||[]){
         if(session.date!==day)continue;
-        for(const stock of session.rows||[])for(const event of stock.d2_alert_events||[]){
+        for(const stock of session.rows||[])for(const frozen of stock.d2_alert_events||[]){
+            const event=d2M30Event(frozen);
+            if(!event)continue;
             const at=String(event.confirmed_at||''),confirmed=d2NotificationTime(at),observed=d2NotificationTime(event.first_observed_at);
             if(!event.event_key||at.slice(0,10)!==day||String(event.first_observed_at||'').slice(0,10)!==day||
                 !Number.isFinite(confirmed)||!Number.isFinite(observed)||Math.floor(confirmed/1000)>Math.floor(observed/1000)||
@@ -3301,28 +3243,15 @@ function d2DesktopEvents(snapshot,now=Date.now()){
                 buy_alert_checks:event.condition_checks||[],_notificationConfirmedAt:at};
             if(!d2Eligible(row)||d2ManuallyExcluded(row.code,day))continue;
             row._confirmedRecord={row:{code:row.code,name:row.name},event,date:day,events:[event]};
-            row._historicalIdeal=['ideal_m30_divergence','daily_kdj+ideal_m30_divergence'].includes(event.source);
-            const labels={daily_kdj:['日线KDJ · 需人工筛选'],ideal_m30_divergence:['理想30分钟分支'],
-                'daily_kdj+ideal_m30_divergence':['日线KDJ · 需人工筛选','理想30分钟分支']};
-            if(!labels[event.source])continue;
-            events.set(`${row.code}:${at}`,{row,key:`${row.code}:${at}`,confirmed,branches:labels[event.source]});
+            row._historicalIdeal=true;
+            events.set(`${row.code}:${at}`,{row,key:`${row.code}:${at}`,confirmed,branches:['30分钟MACD底背离']});
         }
     }
     for(const row of snapshot.rows.filter(d2AlertGateEligible)){
-        const pool=d2PoolAvailableAt(row),branches=[];
-        if(d2KdjEligible(row)){
-            const day=String(row.daily_kdj?.date||'').slice(0,10);
-            branches.push({at:row.d2_kdj_first_eligible_at||(day?`${day} 15:00:00`:''),label:'日线KDJ · 需人工筛选'});
-        }
-        if(d2IdealM30Eligible(row))branches.push({at:row.d2_ideal_m30_divergence.confirmed_at,label:'理想30分钟分支'});
-        for(const branch of branches){
-            if(!pool||!branch.at)continue;
-            const confirmedText=[pool,branch.at].sort().reverse()[0],confirmed=d2NotificationTime(confirmedText),key=`${row.code}:${confirmedText}`;
-            if(!Number.isFinite(confirmed)||now<confirmed||now-confirmed>45*60000)continue;
-            const prior=events.get(key);
-            if(prior){if(!prior.branches.includes(branch.label))prior.branches.push(branch.label)}
-            else events.set(key,{row:{...row,_notificationConfirmedAt:confirmedText},key,confirmed,branches:[branch.label]});
-        }
+        const at=d2EffectiveConfirmedAt(row),confirmed=d2NotificationTime(at),key=`${row.code}:${at}`;
+        if(!at||(day&&at.slice(0,10)!==day)||d2ManuallyExcluded(row.code,day)||!Number.isFinite(confirmed)||
+            Math.floor(confirmed/1000)>Math.floor(scan/1000)||now<confirmed||now-confirmed>45*60000)continue;
+        if(!events.has(key))events.set(key,{row:{...row,_notificationConfirmedAt:at},key,confirmed,branches:['30分钟MACD底背离']});
     }
     return [...events.values()].sort(d2AiPriority);
 }
@@ -3349,8 +3278,8 @@ async function sendD2M30DesktopNotification(observedSnapshot=null){
     if(d2M30NotificationPending)return;
     d2M30NotificationPending=signature;
     try{
-        const result=await queueMarketDesktopNotification(events.map(({row,branches,key})=>({key:'d2:'+key,label:'D2双路径',ai:d2AiApplication(row),
-            text:`${d2AiApplication(row)?'AI应用优先 · ':''}${row.name} ${row.code}（${branches.join(' / ')}）${String(row._notificationConfirmedAt||'').slice(11,19)}`})));
+        const result=await queueMarketDesktopNotification(events.map(({row,branches,key})=>({key:'d2:'+key,label:'D2 30分钟底背离',ai:d2AiApplication(row),
+            text:`${d2AiApplication(row)?'AI应用优先 · ':''}${row.name} ${row.code} ${String(row._notificationConfirmedAt||'').slice(11,19)}`})));
         d2PushReceipt({state:'accepted',delivered_at:new Date().toISOString(),delivered_count:events.length,mode:result.mode,tag:result.tag,reason:''});
         setD2PushStatus(`已将 ${events.length} 条新提醒交给系统通知。若未见横幅，请按 Win+N 检查通知中心。`,'success');
         for(const item of events){known.add(item.key);d2M30SessionSeen.add(item.key)}
@@ -4876,7 +4805,7 @@ function syncChartTimeAxes(container){
     },{passive:true}));
 }
 function stockLookupEntries(primary=data,extra=dailyExtra){
-    if(extra===dailyExtra&&Array.isArray(extra.stockLookupRows))return [...extra.stockLookupRows,...extra.stockLookupLegacyRows||[]];
+    if(extra===dailyExtra&&Array.isArray(extra.stockLookupRows))return [...extra.stockLookupRows,...extra.stockLookupLegacyRows||[]].filter(row=>row.model!=='D2第二回调双路径提醒'||row.target==='holding_pool');
     let indexed=[];
     if(extra===dailyExtra&&extra.stockLookupIndex){
         const index=extra.stockLookupIndex;
@@ -4905,16 +4834,16 @@ function stockLookupEntries(primary=data,extra=dailyExtra){
             add('类二买',record,day,record.status,'类二买形态归档');
     for(const day of extra.d2History?.days||[])for(const row of day.rows||[]){
         for(const event of row.d2_alert_events||[]){
-            if(!event.event_key||dateKey(event.first_observed_at)!==dateKey(day.date))continue;
-            add('D2第二回调双路径提醒',row,event.first_observed_at,'实际归档提醒','扫描归档（不保证通知送达）',event.event_key);
+            if(!d2M30Event(event)||!event.event_key||dateKey(event.first_observed_at)!==dateKey(day.date)||dateKey(event.confirmed_at)!==dateKey(day.date))continue;
+            add('D2 30分钟底背离提醒',row,event.first_observed_at,'实际归档提醒','扫描归档（不保证通知送达）',event.event_key);
         }
     }
     for(const day of extra.d2Replay?.days||[]){
-        for(const row of day.replay_rows||[])add('D2第二回调双路径提醒',row,day.date,'推定会推送','历史规则回放（非当时推送）',row.pair_key||'');
+        for(const row of day.replay_rows||[])if(d2M30Event(row))add('D2 30分钟底背离提醒',row,day.date,'推定会推送','历史规则回放（非当时推送）',row.pair_key||'');
     }
     if(extra===dailyExtra){
         const snapshot=d2AlertSnapshot();
-        for(const row of snapshot.rows||[])add('D2第二回调双路径提醒',row,snapshot.session?.date,
+        for(const row of snapshot.rows||[])add('D2 30分钟底背离提醒',row,snapshot.session?.date,
             snapshot.offline?'当前回算候选':'当前扫描候选',snapshot.offline?'缓存回算':'当前扫描');
     }
     // Use exactly the date-to-row projection shown by the model tab. Session
@@ -5007,7 +4936,7 @@ function stockLookupEntries(primary=data,extra=dailyExtra){
     }
     for(const item of combined)if(!item.name||item.name==='名称未归档')item.name=resolvedNames.get(item.code)||names[item.code]||item.name;
     const validClassIi=Array.isArray(extra.classIiTracking?.stocks)?new Set(extra.classIiTracking.stocks.filter(row=>row.status==='当前有效').map(row=>String(row.code).padStart(6,'0'))):null;
-    const activeEntries=combined.filter(item=>item.source!=='模拟试算'&&(item.target||stockLookupTargetId(item.model))&&(item.model!=='类二买'||!validClassIi||validClassIi.has(item.code)));
+    const activeEntries=combined.filter(item=>(item.model!=='D2第二回调双路径提醒'||item.target==='holding_pool')&&item.source!=='模拟试算'&&(item.target||stockLookupTargetId(item.model))&&(item.model!=='类二买'||!validClassIi||validClassIi.has(item.code)));
     return cutoff?activeEntries.filter(item=>stockLookupTargetId(item.model)==='legacy_history'||item.date>=cutoff||item.operationContext):activeEntries;
 }
 function stockLookupExitDetail(item){
@@ -5015,7 +4944,7 @@ function stockLookupExitDetail(item){
     return `<header class="second-detail-head"><h3>${safe(item.name)} ${safe(item.code)} · 卖出依据</h3><button type="button" class="second-detail-close" data-stock-trigger-close aria-label="关闭">×</button></header><p>${safe(item.model)} · ${safe(item.source)}。</p><div class="wrap"><table><tbody><tr><th>原买入信号确认</th><td>${safe(formatDateTime(item.buySignal))}</td></tr><tr><th>模型买入生效日</th><td>${safe(formatDate(item.entryDate||''))}</td></tr><tr><th>卖出信号确认</th><td>${safe(formatDateTime(item.time))}</td></tr><tr><th>前高</th><td>${safe(first.time||'—')} · 价格 ${safe(first.price??'—')} · DIF ${safe(first.dif??'—')}</td></tr><tr><th>后高</th><td>${safe(second.time||'—')} · 价格 ${safe(second.price??'—')} · DIF ${safe(second.dif??'—')}</td></tr></tbody></table></div><p>${safe(exit.confirmation||'30分钟严格MACD顶背离确认')}；${safe(exit.protection||'沿用原严格卖出规则')}。</p><p class="daily-note">模型规则记录用于核对信号，不代表当时收到通知或发生真实成交。</p>`;
 }
 function stockLookupTargetId(model){
-    return ({'类二买':'second','周线盘整背驰一买':'weekly_consolidation_first','月线盘整背驰一买':'monthly_consolidation_first','D2第二回调双路径提醒':'d2_alert','日线MACD底背离选股法':'daily_macd','60分钟MACD底背离选股法':'sixty_minute_macd','周线类二买':'weekly_first'})[model]||(dailyExtra.legacyModelHistory?.models?.[model]?'legacy_history':'');
+    return ({'类二买':'second','周线盘整背驰一买':'weekly_consolidation_first','月线盘整背驰一买':'monthly_consolidation_first','D2第二回调双路径提醒':'d2_alert','D2 30分钟底背离提醒':'d2_alert','日线MACD底背离选股法':'daily_macd','60分钟MACD底背离选股法':'sixty_minute_macd','周线类二买':'weekly_first'})[model]||(dailyExtra.legacyModelHistory?.models?.[model]?'legacy_history':'');
 }
 function configureStockLookupTarget(target,code,date,origin=''){
     const state=stateFor(target),day=dateKey(date),iso=day.length===8?`${day.slice(0,4)}-${day.slice(4,6)}-${day.slice(6,8)}`:'';
@@ -5036,7 +4965,7 @@ function configureStockLookupTarget(target,code,date,origin=''){
         state.macdScope=origin.includes('回放')?'replay':actual.some(e=>e.model===model&&String(e.code)===String(code)&&dateKey(e.triggered_at)===day)?'actual':'replay';
     }
     if(target==='d2_alert'){
-        state.d2Section='alerts';state.alertDate=iso;state.manualDate=iso;state.d2AlertForceOpen=false;
+        state.d2Section='alerts';state.alertDate=iso;state.d2AlertForceOpen=false;
         if(origin==='板块背离')state.modelSector='all';
     }
     return state;
@@ -5991,7 +5920,7 @@ function classIiTrackingPanel(state){
         </tr>`;
     }).join('');
     const detail=stocks.find(row=>row.code===state.secondDetailCode),events=detail?triggers(detail):[];
-    const modal=detail?`<div class="second-detail-modal class-ii-reminder-modal" data-class-ii-modal><section class="second-detail-dialog" role="dialog" aria-modal="true" aria-label="${safe(detail.name)}触发记录"><header class="second-detail-head"><h3>${safe(detail.name)} ${safe(detail.code)} · 触发记录</h3><button type="button" class="second-detail-close" data-class-ii-close aria-label="关闭">×</button></header>${events.length?`<div class="wrap"><table><thead><tr><th>触发时间</th><th>路径</th></tr></thead><tbody>${events.map(item=>`<tr><td>${safe(formatDateTime(item.confirmed_at))}</td><td>${safe(item.kind|| (item.source==='daily_kdj'?'日线KDJ':item.source==='ideal_m30_divergence'?'30分钟底背离':item.source||'原规则'))}</td></tr>`).join('')}</tbody></table></div>`:'<p>暂无触发记录。</p>'}</section></div>`:'';
+    const modal=detail?`<div class="second-detail-modal class-ii-reminder-modal" data-class-ii-modal><section class="second-detail-dialog" role="dialog" aria-modal="true" aria-label="${safe(detail.name)}触发记录"><header class="second-detail-head"><h3>${safe(detail.name)} ${safe(detail.code)} · 触发记录</h3><button type="button" class="second-detail-close" data-class-ii-close aria-label="关闭">×</button></header>${events.length?`<div class="wrap"><table><thead><tr><th>触发时间</th><th>路径</th></tr></thead><tbody>${events.map(item=>`<tr><td>${safe(formatDateTime(item.confirmed_at))}</td><td>${safe(item.kind|| (item.source==='daily_kdj'?'旧版提醒':['ideal_m30_divergence','daily_kdj+ideal_m30_divergence'].includes(item.source)?'30分钟底背离':item.source||'原规则'))}</td></tr>`).join('')}</tbody></table></div>`:'<p>暂无触发记录。</p>'}</section></div>`:'';
     const allDateCount=stocks.filter(row=>dates.some(day=>appearedOn(row,day))&&(sector==='all'||sectorOf(row)===sector)).length;
     const allDateOption=`<option value="all"${selected==='all'?' selected':''}>全部日期 · ${allDateCount}只</option>`;
     return `<section class="class-ii-tracking"><h2>类二买</h2><div class="daily-filters class-ii-controls"><label>入选日期 <select data-class-ii-date>${allDateOption}${dates.map(day=>{const count=stocks.filter(row=>appearedOn(row,day)&&(sector==='all'||sectorOf(row)===sector)).length;return `<option value="${day}"${day===selected?' selected':''}>${safe(formatDate(day))} · ${count}只</option>`}).join('')}</select></label><label>板块 <select data-class-ii-sector><option value="all"${sector==='all'?' selected':''}>全部板块</option>${names.map(name=>`<option value="${safe(name)}"${sector===name?' selected':''}>${safe(name)}</option>`).join('')}</select></label>${pageCount>1?`<button type="button" data-class-ii-page="${page-1}" ${page===0?'disabled':''}>上一页</button><span>${page+1} / ${pageCount}</span><button type="button" data-class-ii-page="${page+1}" ${page+1>=pageCount?'disabled':''}>下一页</button>`:''}</div>
@@ -6454,12 +6383,11 @@ draw=function(){
     simForm?.addEventListener('change',updateModelSelection);
     content.querySelectorAll('[data-sim-models]').forEach(button=>button.addEventListener('click',()=>{simForm.querySelectorAll('input[name="models"]').forEach(input=>input.checked=button.dataset.simModels==='all');updateModelSelection()}));
     content.querySelector('[data-holding-simulation-form]')?.addEventListener('submit',event=>{event.preventDefault();saveSimulationSettings(event.currentTarget);draw()});
-    content.querySelector('[data-d2-alert-date]')?.addEventListener('change',event=>{state.alertDate=state.manualDate=state.idealDate=event.target.value;state.focusCode=null;state.focusDate=null;draw()});
-    content.querySelector('[data-d2-manual-date]')?.addEventListener('change',event=>{state.alertDate=state.manualDate=state.idealDate=event.target.value;state.focusCode=null;state.focusDate=null;draw()});
+    content.querySelector('[data-d2-alert-date]')?.addEventListener('change',event=>{state.alertDate=event.target.value;state.focusCode=null;state.focusDate=null;draw()});
     content.querySelector('[data-d2-bottom-date]')?.addEventListener('change',event=>{state.bottomDate=event.target.value;draw()});
     content.querySelector('[data-second-buy-bottom-date]')?.addEventListener('change',event=>{state.secondBottomDate=event.target.value;draw()});
     content.querySelector('[data-second-buy-bottom-retry]')?.addEventListener('click',()=>{secondBuyBottomLoad=null;secondBuyBottomLoadError='';draw()});
-    content.querySelectorAll('[data-d2-section]').forEach(button=>button.addEventListener('click',()=>{const selected=d2SelectedScope(state);state.alertDate=state.manualDate=state.idealDate=selected;state.d2Section=button.dataset.d2Section;draw()}));
+    content.querySelectorAll('[data-d2-section]').forEach(button=>button.addEventListener('click',()=>{const selected=d2SelectedScope(state);state.alertDate=selected;state.d2Section=button.dataset.d2Section;draw()}));
     content.querySelectorAll('[data-pattern-sort]').forEach(button=>button.onclick=()=>{
         const key=button.dataset.patternSort;
         state.patternSortManual=true;
@@ -6525,11 +6453,7 @@ draw=function(){
         addD2ManualExclusion(code,name,date);draw();
     }));
     content.querySelectorAll('[data-d2-manual-restore]').forEach(button=>button.addEventListener('click',()=>{removeD2ManualExclusion(button.dataset.d2ManualRestore);draw()}));
-    content.querySelectorAll('[data-d2-manual-approve]').forEach(button=>button.addEventListener('click',()=>{
-        const code=button.dataset.d2ManualApprove,name=button.dataset.d2ManualName||code,date=button.dataset.d2ManualDate;
-        if(!window.confirm(`确认 ${name} ${code} 已通过人工筛选并加入自动池？\n\n下一轮D2定时扫描会同步到SuperMind和持有跟踪池；仅对 ${formatDate(date)} 本次信号有效。`))return;
-        addD2ManualApproval(code,name,date,button.dataset.d2ManualConfirmed,button.dataset.d2ManualClose===''?null:Number(button.dataset.d2ManualClose));draw();
-    }));
+
     const secondModal=content.querySelector('[data-second-modal]');
     if(secondModal){const close=()=>{const code=state.secondDetailCode;state.secondDetailCode=null;draw();content.querySelector(`[data-second-detail="${code}"]`)?.focus({preventScroll:true})};secondModal.onclick=event=>{if(event.target===secondModal)close()};secondModal.querySelector('[data-second-detail-close]')?.addEventListener('click',close)}
     const m30Modal=content.querySelector('[data-m30-modal]');
@@ -6570,7 +6494,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
 let lastD2QuickRefresh=dailyExtra.d2Proximity?.generated_at||'',lastWeeklyFirstRefresh=dailyExtra.weeklyFirst?.generated_at||'',lastWeeklyConsolidationRefresh=dailyExtra.weeklyConsolidationFirst?.generated_at||'',lastDailyConsolidationRefresh=dailyExtra.dailyConsolidationFirst?.generated_at||'';
 let lastShortCycleRefresh=dailyExtra.weeklyShortCycle?.generated_at||'',lastShortCycleOutcomeRefresh=dailyExtra.shortCycleOutcomes?.source_generated_at||'',lastShortCycleAlertRateRefresh=dailyExtra.shortCycleAlertRates?.generated_at||'';
 let lastHoldingPoolRefresh=dailyExtra.holdingPool?.generated_at||'';
-let lastD2HistorySignature=JSON.stringify(dailyExtra.d2History||{}),lastD2ReplaySignature=JSON.stringify(dailyExtra.d2Replay||{}),lastD2ExclusionSignature=JSON.stringify(dailyExtra.d2ManualExclusions||{}),lastD2ApprovalSignature=JSON.stringify(dailyExtra.d2ManualApprovals||{});
+let lastD2HistorySignature=JSON.stringify(dailyExtra.d2History||{}),lastD2ReplaySignature=JSON.stringify(dailyExtra.d2Replay||{}),lastD2ExclusionSignature=JSON.stringify(dailyExtra.d2ManualExclusions||{});
 async function refreshDailySecondIntraday(){
     if(location.protocol==='file:')return;
     try{
@@ -6617,18 +6541,7 @@ async function refreshD2ManualExclusions(){
         if(activeDaily==='d2_alert')draw();
     }catch(_error){}
 }
-async function refreshD2ManualApprovals(){
-    if(location.protocol==='file:'||publicCloudPage)return;
-    try{
-        const {payload,fallback}=await fetchLiveJson('d2_manual_approvals.json');
-        if(!payload||!Array.isArray(payload.items))return;
-        const signature=JSON.stringify(payload);
-        if(signature===lastD2ApprovalSignature)return;
-        dailyExtra.d2ManualApprovals=payload;
-        lastD2ApprovalSignature=signature;
-        if(activeDaily==='d2_alert')draw();
-    }catch(_error){}
-}
+
 function compactModelNotes(root){
     for(const stats of root.querySelectorAll('.two-center-stats')){
         const values=[...stats.querySelectorAll('b')];
@@ -6654,11 +6567,11 @@ function standardizeModelHeading(root,id){
         second:'月背、周背、日背任一成立。日线去包含后，最近四笔为 D0 → G1 → D1 → G2 → D2，D0 ＜ D1 ≤ D2，且 D2 低于 G1 和 G2。',
         daily_macd:'日线底背离后，当日日线底分型盘中出现即提醒。',
         sixty_minute_macd:'60分钟MACD底背离后，60分钟底分型右K收盘确认时提醒。',
-        d2_alert:'第二回调双路径提醒；确认结果按所选提醒日期展示。'
+        d2_alert:'正式类二买入选后，当日出现30分钟MACD底背离即提醒。'
     };
     if(!descriptions[id])return;
     const title=root.querySelector(':scope>section>h2');
-    if(!title||id==='d2_alert'&&root.querySelector('.d2-manual-review-page,.d2-bottom-fractal-page,.d2-second-bottom-page'))return;
+    if(!title||id==='d2_alert'&&root.querySelector('.d2-bottom-fractal-page,.d2-second-bottom-page'))return;
     const hero=document.createElement('div');hero.className='two-center-hero';
     title.before(hero);hero.append(title);
     const description=document.createElement('p');description.textContent=descriptions[id];hero.append(description);
@@ -6675,13 +6588,13 @@ function compactDailyControls(content,sticky){
     const parameters=[...row.querySelectorAll(':scope>.macd-lookback')];
     if(parameters.length){const group=document.createElement('span');group.className='daily-parameter-group';parameters[0].before(group);parameters.forEach(label=>group.append(label))}
     const labels=[...row.children];
-    const priority=node=>node.querySelector('[data-confluence="refDate"],[data-holding-date],[data-class-ii-date],[data-d2-alert-date],[data-d2-manual-date],[data-d2-bottom-date],[data-second-buy-bottom-date],[data-m30-signal-date],#twoCenterSignalDate,#monthlySignalDate,#dailyDate,[data-weekly-signal-date],[data-integrated-macd-date]')?0:node.matches('.daily-parameter-group')?20:node.querySelector('[data-short-cycle-filter]')?25:10;
+    const priority=node=>node.querySelector('[data-confluence="refDate"],[data-holding-date],[data-class-ii-date],[data-d2-alert-date],[data-d2-bottom-date],[data-second-buy-bottom-date],[data-m30-signal-date],#twoCenterSignalDate,#monthlySignalDate,#dailyDate,[data-weekly-signal-date],[data-integrated-macd-date]')?0:node.matches('.daily-parameter-group')?20:node.querySelector('[data-short-cycle-filter]')?25:10;
     labels.sort((a,b)=>priority(a)-priority(b)).forEach(node=>row.append(node));
     const tabs=content.querySelector('.d2-inner-tabs,.holding-view-tabs');if(tabs)sticky.append(tabs);
     if(row.childElementCount)sticky.append(row);
 }
 function normalizeReminderDateOptions(root){
-    const selectors='[data-class-ii-date],[data-integrated-macd-date],[data-weekly-signal-date],[data-d2-alert-date],[data-d2-manual-date],[data-d2-bottom-date],[data-second-buy-bottom-date],[data-m30-signal-date],#twoCenterSignalDate,#dailyDate';
+    const selectors='[data-class-ii-date],[data-integrated-macd-date],[data-weekly-signal-date],[data-d2-alert-date],[data-d2-bottom-date],[data-second-buy-bottom-date],[data-m30-signal-date],#twoCenterSignalDate,#dailyDate';
     for(const select of root.querySelectorAll(selectors))for(const option of select.options){
         const raw=String(option.dataset.reminderDate||option.value||'');
         const day=/^\d{4}-\d{2}-\d{2}$/.test(raw)?raw:option.textContent.match(/\d{4}[/-]\d{2}[/-]\d{2}/)?.[0];
@@ -6889,7 +6802,7 @@ if(location.protocol!=='file:'){
         setInterval(refreshD2MonitorData,60000);
         setInterval(refreshD2HistoryData,60000);
         setInterval(refreshD2ReplayData,300000);
-        if(!publicCloudPage){setInterval(refreshD2ManualExclusions,60000);setInterval(refreshD2ManualApprovals,60000)}
+        if(!publicCloudPage){setInterval(refreshD2ManualExclusions,60000)}
     }
 }
 document.addEventListener('keydown',event=>{if(event.key==='Escape'){const active=dailyState.get(activeDaily);if(active?.macdDetail){active.macdDetail=null;draw();return}const consolidation=dailyState.get('daily_consolidation_first');if(consolidation?.detailCode){consolidation.detailCode=null;draw();return}const center=dailyState.get('weekly_consolidation_first');if(center?.detailCode){center.detailCode=null;draw();return}const weekly=dailyState.get('weekly_first');if(weekly?.detailCode){weekly.detailCode=null;draw();return}const dailyFirst=dailyState.get('two_centers');if(dailyFirst?.detailCode){dailyFirst.detailCode=null;dailyFirst.detailRecordKey=null;draw();return}const m30Research=dailyState.get('m30_two_centers');if(m30Research?.researchDetail){m30Research.researchDetail=null;draw();return}const m30=dailyState.get('m30_first');if(m30?.detailCode){m30.detailCode=null;draw();return}const state=dailyState.get('second');if(state?.secondDetailCode){state.secondDetailCode=null;draw()}}});
@@ -6897,7 +6810,7 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'){const activ
 style.textContent+='.wrap table tbody tr.alert-row,.wrap table tbody tr.alert-row>td{background:#fff}.wrap table tbody tr.alert-row>td.short-cycle-condition,.wrap table tbody tr.alert-row>td.sell-condition-cell{background:#fff}';
 style.textContent+='.integrated-macd-filters input{font:inherit;padding:8px;border:1px solid #cbd5e1;border-radius:6px;max-width:100%;background:#fff}.macd-chart-wrap{padding:8px;border:1px solid #dbe3ed;border-radius:8px;background:#fff}.macd-chart-wrap svg{display:block;width:100%;height:auto}.integrated-macd-table .short-cycle-condition{min-width:280px}.integrated-macd-table>thead>tr>th{white-space:nowrap}';
 style.textContent+=`.integrated-macd-table{font-size:14px}.integrated-macd-table th,.integrated-macd-table td{font-size:14px;line-height:1.5}.integrated-buy-summary{min-width:250px!important;width:250px!important;max-width:250px!important}.integrated-buy-summary .m30-condition-result{margin:0;color:#166534;font-size:14px;font-weight:700;line-height:1.5}.integrated-buy-summary small{display:block;margin:3px 0 8px;color:#64748b;font-size:13px;line-height:1.45}.integrated-evidence-open{padding:0;border:0;background:transparent;color:#2563eb;font-size:14px;font-weight:700}.integrated-evidence-dialog{width:min(1180px,96vw)}.integrated-evidence-grid{display:flex;flex-direction:column;gap:18px}.integrated-evidence-conditions,.integrated-evidence-chart{min-width:0;width:100%}.integrated-evidence-chart{order:1}.integrated-evidence-conditions{order:2}.integrated-evidence-conditions .historical-buy-condition{min-width:0;max-width:none}.integrated-evidence-conditions .m30-condition-result{font-size:15px;line-height:1.5}.integrated-evidence-conditions .historical-buy-condition>small{font-size:13px}.integrated-evidence-conditions details>summary{margin:10px 0 8px;color:#334155;font-size:15px;font-weight:700}.integrated-evidence-conditions .reminder-condition-table{font-size:13px;line-height:1.55}.integrated-evidence-chart>.daily-note{margin:0 0 10px}.integrated-evidence-chart .macd-chart-wrap{margin-bottom:12px}@media(max-width:980px){.integrated-evidence-dialog{width:min(900px,96vw)}}`;
-style.textContent+='.daily-filters select[data-weekly-signal-date],.daily-filters select[data-integrated-macd-date],.daily-filters select[data-m30-signal-date],.daily-filters select[data-class-ii-date],.daily-filters select[data-d2-alert-date],.daily-filters select[data-d2-manual-date],.daily-filters #twoCenterSignalDate,.daily-filters #dailyDate{min-width:158px}.daily-filters select[data-d2-alert-date],.daily-filters select[data-d2-manual-date]{min-width:190px}@media(max-width:640px){.daily-filters select[data-weekly-signal-date],.daily-filters select[data-integrated-macd-date],.daily-filters select[data-m30-signal-date],.daily-filters select[data-class-ii-date],.daily-filters select[data-d2-alert-date],.daily-filters select[data-d2-manual-date],.daily-filters #twoCenterSignalDate,.daily-filters #dailyDate{width:100%;min-width:0}}';
+style.textContent+='.daily-filters select[data-weekly-signal-date],.daily-filters select[data-integrated-macd-date],.daily-filters select[data-m30-signal-date],.daily-filters select[data-class-ii-date],.daily-filters select[data-d2-alert-date],.daily-filters #twoCenterSignalDate,.daily-filters #dailyDate{min-width:158px}.daily-filters select[data-d2-alert-date]{min-width:190px}@media(max-width:640px){.daily-filters select[data-weekly-signal-date],.daily-filters select[data-integrated-macd-date],.daily-filters select[data-m30-signal-date],.daily-filters select[data-class-ii-date],.daily-filters select[data-d2-alert-date],.daily-filters #twoCenterSignalDate,.daily-filters #dailyDate{width:100%;min-width:0}}';
 
 style.textContent+='.macd-combined-chart{padding:12px;border:1px solid #dbe3ed;border-radius:10px;background:#fff}.macd-combined-legend{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0 10px;color:#64748b}.macd-chart-panel.macd-combined-chart svg,.m30-detail-dialog .macd-chart-panel.macd-combined-chart svg{width:100%;min-width:760px;height:440px}.macd-period-select{display:flex;align-items:center;gap:10px;margin:12px 0}.macd-period-select select{font:inherit;padding:6px 12px;border:1px solid #cbd5e1;border-radius:6px;background:white}.holding-pool-table td{padding-top:12px;padding-bottom:12px}.holding-pool-table .holding-col-buy,.holding-pool-table .holding-col-sell{width:16%}.holding-pool-table .holding-col-return{width:18%}.holding-pool-table .holding-col-source{width:20%}';
 
