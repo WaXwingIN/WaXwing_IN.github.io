@@ -3341,6 +3341,10 @@ function modelSectorAccept(state,row){
     const stock=row?.row||row,code=String(stock?.code||stock?.['代码']||'').padStart(6,'0');
     const mapping=dailyExtra.stockSectorMap||dailyExtra.legacyModelHistory?.sectors||{};
     const name=String(stock?.name||stock?.['名称']||'');
+    if(typeof activeDaily!=='undefined'&&['daily_macd','weekly_consolidation_first','monthly_consolidation_first'].includes(activeDaily)){
+        const classified=dailyExtra.divergenceIndustries?.[code];
+        if(classified&&!/ETF/i.test(name))return classified[1]===selected;
+    }
     return (mapping[code]?.name||(/ETF/i.test(name)?'ETF':'未分类'))===selected;
 }
 function recordDisplayedReminders(state,rows,evidenceOf=null){
@@ -5760,6 +5764,9 @@ function compareModelFundFlow(a,b){
 }
 function installModelSectorFilter(content,id,state){
     const fundsEnabled=['weekly_first','weekly_consolidation_first','monthly_consolidation_first'].includes(id);
+    const detailed=['monthly_consolidation_first','weekly_consolidation_first','daily_macd'].includes(id);
+    const concepts=detailed&&dailyExtra.businessConcepts;
+    const snapshot=concepts?.date?.replace(/^(\d{4})(\d\d)(\d\d)$/,'$1-$2-$3');
     const requested=id==='monthly_consolidation_first'?state.monthlySignalDate:state.weeklySignalDate;
     const latestFunds=state.modelSectorSort==='funds_latest';
     const fundSort=fundsEnabled&&['funds','funds_latest'].includes(state.modelSectorSort||'funds');
@@ -5773,8 +5780,21 @@ function installModelSectorFilter(content,id,state){
         if(row.cells.length<2||[...row.cells].some(cell=>cell.colSpan>1))return;
         const cell=[...row.cells].slice(0,3).find(c=>/(?:^|\D)\d{6}(?:\D|$)/.test(c.textContent));if(!cell)return;
         const code=cell.textContent.match(/(?:^|\D)(\d{6})(?:\D|$)/)[1];
-        const sector=mapping[code]?.name||(/ETF/i.test(cell.textContent)?'ETF':'未分类');
-        const badge=document.createElement('small');badge.className='model-stock-sector';badge.textContent='申万一级：'+sector;badge.title=mapping[code]?'申万一级行业 · 分类快照 '+mapping[code].date+(mapping[code].detail?' · 原细分行业：'+mapping[code].detail:''):'本地暂无行业分类';cell.append(badge);records.push({row,code,sector});
+        const etf=/ETF/i.test(cell.textContent);
+        const path=detailed&&!etf&&dailyExtra.divergenceIndustries?.[code];
+        const sector=path?.[1]||mapping[code]?.name||(etf?'ETF':'未分类');
+        const badge=document.createElement('small');badge.className='model-stock-sector';
+        badge.textContent=path?path.slice(1).join(' · '):detailed?sector:'申万一级：'+sector;
+        badge.title=mapping[code]?'申万行业 · 分类快照 '+mapping[code].date+(mapping[code].detail?' · 原细分行业 '+mapping[code].detail:''):'本地暂无行业分类';
+        cell.append(badge);records.push({row,code,sector});
+        if(snapshot&&!etf){
+            const names=concepts.stocks[code],tag=document.createElement('small');
+            tag.className='model-business-concepts';
+            tag.textContent=names?.length?'概念　'+names.join(' · '):'概念待核';
+            tag.title='东方财富 · '+snapshot+' 快照　'+tag.textContent;
+            if(names?.length>1)tag.tabIndex=0;
+            cell.append(tag);
+        }
     });
     if(id==='d2_alert')content.querySelectorAll('.d2-proximity-item,.d2-history-minute-card').forEach(card=>{
         if(card.closest('[role=dialog],.d2-proximity-modal'))return;
@@ -5814,6 +5834,10 @@ function installModelSectorFilter(content,id,state){
         };
         bar.prepend(label);
     }
+    if(snapshot){
+        const asOf=document.createElement('span');asOf.className='daily-note';
+        asOf.textContent='概念按 '+snapshot+' 归属显示，可横滑查看';bar.append(asOf);
+    }
     stickyControls.append(bar);
     // Keep complete row/detail groups and their handlers together. Counting uses
     // distinct codes, even when a stock has several frozen reminders.
@@ -5843,6 +5867,7 @@ function installModelSectorFilter(content,id,state){
     }
 }
 style.textContent+=`.model-stock-sector{display:block!important;margin-top:5px;color:#64748b;font-size:12px;line-height:18px;white-space:normal}`;
+style.textContent+=`.model-business-concepts{display:block!important;max-width:175px;overflow-x:auto;white-space:nowrap!important;text-align:left;margin-top:3px;line-height:18px;font-size:12px;color:#28609a;scrollbar-width:thin}.model-business-concepts::-webkit-scrollbar{height:3px}.model-business-concepts::-webkit-scrollbar-thumb{background:#ccdaea;border-radius:2px}.model-business-concepts:focus{outline:1px solid #87aee5}`;
 
 function classIiArchiveFromSnapshots(payload){
     if(!Array.isArray(payload?.sessions))throw new Error('类二买原扫描归档不可用');
